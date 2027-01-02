@@ -1,5 +1,6 @@
 // Single synthetic pictures, very varied, to train a model that reads the squares.
-// Usage: node src/model/training/stills.js <tiny|train|val|more|more-try> <scenes> [--browsers 2]
+// Usage: node src/model/training/stills.js <tiny|train|val|more|more-try|start> <scenes> [--browsers 2]
+// start: only initial positions, one picture for each scene, half of them as in `more`: to measure how the board is found.
 // `more` goes where the first sets do not reach: see harder(). more-try: a sample of it, one picture for each scene.
 // Writes samples/ai/synth/<set>.jsonl and its pictures, scene by scene: run it again to go on where it stopped.
 // The labels are described in src/model/README.md. No scene shares its settings with the test videos.
@@ -13,7 +14,7 @@ import { Color, PerspectiveCamera, Vector3 } from 'three'
 import { rng } from '../../../tools/synth/rng.js'
 
 const SHOTS = 7
-const SEEDS = { tiny: 1e6, val: 2e6, train: 3e6, more: 4e6, 'more-try': 5e6 } // far apart, so no set repeats a scene of another
+const SEEDS = { tiny: 1e6, val: 2e6, train: 3e6, more: 4e6, 'more-try': 5e6, start: 6e6 } // far apart, so no set repeats a scene of another
 const RADIUS = { p: .29, r: .33, n: .33, b: .32, q: .37, k: .38 }
 
 function dice(seed) {
@@ -125,16 +126,16 @@ export function makeScene(seed, more = false) {
 
 const place = s => [s % 8 - 3.5, (s >> 3) - 3.5]
 
-export function makeShot(cfg, seed) {
+export function makeShot(cfg, seed, start = false) {
   const { between, pick, chance, rand } = dice(seed), { size } = cfg.pieces
   const board = Array(64).fill(null)
   const lost = []
-  if (chance(.2)) {
+  if (!start && chance(.2)) {
     const n = Math.floor(between(2, 42))
     for (let i = 0; i < n; i++) board[Math.floor(rand() * 64)] = { color: pick('wb'), type: pick('pppprnbqk') }
   } else {
     const game = new Chess()
-    for (let n = Math.floor(between(0, 110)); n > 0 && !game.isGameOver(); n--) {
+    for (let n = start ? 0 : Math.floor(between(0, 110)); n > 0 && !game.isGameOver(); n--) {
       const m = game.move(pick(game.moves()))
       if (m.captured) lost.push({ color: m.color === 'w' ? 'b' : 'w', type: m.captured })
     }
@@ -207,7 +208,7 @@ async function work(todo, set, dir, shots) {
   })
   try {
     for (let id; (id = todo.shift()) !== undefined;) {
-      const seed = SEEDS[set] + id, cfg = makeScene(seed, set.startsWith('more')), folder = `synth/${set}/${String(Math.floor(id / 100)).padStart(3, '0')}`
+      const seed = SEEDS[set] + id, cfg = makeScene(seed, set.startsWith('more') || set === 'start' && id % 2 === 1), folder = `synth/${set}/${String(Math.floor(id / 100)).padStart(3, '0')}`
       const page = await context.newPage() // every scene leaves a WebGL context behind
       page.on('pageerror', e => console.error(seed, e.message))
       await page.goto('http://synth.local/')
@@ -219,7 +220,7 @@ async function work(todo, set, dir, shots) {
       mkdirSync(join(dir, folder), { recursive: true })
       let lines = ''
       for (let t = 0; t < shots; t++) {
-        const { sq, ...shot } = makeShot(cfg, seed * 10 + t)
+        const { sq, ...shot } = makeShot(cfg, seed * 10 + t, set === 'start')
         const { jpg, cov } = await page.evaluate(s => window.shoot(s), shot)
         const hidden = cov.split('1').length - 1
         if (hidden > 48) continue // an arm right in front of the camera
@@ -235,10 +236,10 @@ async function work(todo, set, dir, shots) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { values: opt, positionals: [set, scenes] } = parseArgs({ allowPositionals: true, options: { browsers: { type: 'string', default: '2' } } })
-  if (!SEEDS[set] || !(scenes > 0)) throw new Error('Usage: node src/model/training/stills.js <tiny|train|val|more|more-try> <scenes> [--browsers 2]')
+  if (!SEEDS[set] || !(scenes > 0)) throw new Error('Usage: node src/model/training/stills.js <tiny|train|val|more|more-try|start> <scenes> [--browsers 2]')
   const dir = join(root, 'samples/ai'), list = join(dir, `synth/${set}.jsonl`)
   const done = new Set(existsSync(list) ? readFileSync(list, 'utf8').split('\n').filter(Boolean).map(l => +JSON.parse(l).video.split('_')[1]) : [])
-  const shots = set === 'more-try' ? 1 : SHOTS
+  const shots = set === 'more-try' || set === 'start' ? 1 : SHOTS
   const todo = Array.from({ length: +scenes }, (_, i) => i).filter(i => !done.has(i)), total = todo.length, t0 = Date.now()
   console.log(`${set}: ${done.size} scenes done, ${total} to do`)
   const timer = setInterval(() => console.log(`${total - todo.length}/${total} scenes, ${((total - todo.length) * shots / (Date.now() - t0) * 1000).toFixed(1)} pictures/s`), 20000)
