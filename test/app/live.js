@@ -75,8 +75,11 @@ try {
   // And one on a network that does not let it connect directly: the result is looked at later
   const blocked = await open(`#room=${room}`, { width: 390, height: 844 }, () => {
     const Real = RTCPeerConnection
-    window.RTCPeerConnection = class extends Real { constructor(config) { super({ ...config, iceServers: [], iceTransportPolicy: 'relay' }) } }
+    window.RTCPeerConnection = class extends Real { constructor(config) { super({ ...config, iceServers: [], iceTransportPolicy: 'relay' }); window.given = config.iceServers } }
+    const ask = fetch
+    window.fetch = (to, options) => to === '/api/turn' && options.method === 'POST' ? Promise.resolve(Response.json({ iceServers: [{ urls: 'turn:relay.test:3478', username: 'u', credential: 'c' }] })) : ask(to, options)
   })
+  await blocked.waitForFunction(() => window.given?.[0].urls === 'turn:relay.test:3478') // the relay, when the site has one
   const isBlocked = blocked.getByText('This network blocks the connection').waitFor({ timeout: 25000 })
   isBlocked.catch(() => {})
   await phone.click('.card')
