@@ -21,6 +21,11 @@ export const isHost = room => !!own?.table && own.room === room
 // Whether others can join now, or null while it is not known yet. Only the browser that has the room knows it.
 export const isReachable = room => !isHost(room) || own.reachable
 
+// What only the creator of a room can do: see createTable.
+export const isClosed = room => isHost(room) && own.table.closed
+export function setClosed(closed) { own.table.setClosed(closed); tell() }
+export const finishBoard = (id, result) => own.table.finish(id, result)
+
 function keep(record) {
   try {
     const text = record && JSON.stringify(record)
@@ -89,7 +94,8 @@ function claim(record) {
   const serve = () => {
     decided()
     if (own !== mine) return
-    mine.table = createTable()
+    const rules = [kept('localStorage'), mine].find(record => record?.room === mine.room) // another tab can have changed them
+    mine.table = createTable({ closed: rules.closed, finished: rules.finished, onChange: next => keep({ room: mine.room, token: mine.token, shared: mine.shared, ...next }) })
     const timer = setInterval(mine.table.sweep, 5000)
     const unwake = onWake(() => mine.retry?.())
     findable(mine)
@@ -118,7 +124,7 @@ export function openRoom(shared = false) {
 // After the page is loaded again, or opened again with the address of its room.
 export function resumeRoom(hash) {
   const here = kept('sessionStorage'), before = kept('localStorage')
-  const record = before && here ? here : (before && /^#(?:room|join)=(.+)/.exec(hash)?.[1] === before.room ? before : null)
+  const record = before && here ? (before.room === here.room ? before : here) : (before && /^#(?:room|join)=(.+)/.exec(hash)?.[1] === before.room ? before : null)
   if (!record?.room || !record.token || own) return
   keep(record)
   claim(record)

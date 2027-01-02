@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { cleanRoom, newKey } from './common.js'
 import { publish, takeOut } from './live.js'
-import { endRoom, isHost, isReachable, onRoomChange, openRoom } from './peer.js'
+import { endRoom, isClosed, isHost, isReachable, onRoomChange, openRoom } from './peer.js'
 
 const KEY = 'board2pgn-room' // only for this tab: another one is another board
 
@@ -34,10 +34,12 @@ function fromAddress() {
 export const useReachable = room => useSyncExternalStore(onRoomChange, () => isReachable(room))
 export const useHost = room => useSyncExternalStore(onRoomChange, () => isHost(room))
 
+export const useClosed = room => useSyncExternalStore(onRoomChange, () => isClosed(room))
+
 // Shows `board` live in a room: { white, black, result, date, moves, status }, or null while there is nothing to show.
 export function useSharing(board) {
   const [shared, setShared] = useState(fromAddress)
-  const [state, setState] = useState(null) // live | offline | missing | blocked | refused
+  const [state, setState] = useState(null) // see publish
   const publisher = useRef(null)
   const last = useRef(null) // { id, board } that the room has
 

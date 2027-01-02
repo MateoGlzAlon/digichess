@@ -149,6 +149,11 @@ The browser that opens the room passes the moves on to the others. **Keep that p
 4. The dot of each board is green while its game goes on, amber when it is paused and grey when it is finished or not connected.
 5. Whoever only wants to watch presses **Only watch** after scanning the code, or **Join a room as a viewer** on the Home screen. Press a board to see it big, or **Choose boards** to see only some of them. The choice is only for your screen.
 
+**What only the person who opened the room can do**, on the page where it was opened:
+
+- **New boards:** turn this switch off when everybody is in. The room then takes no more boards, and a phone that scans the code is told so. The ones that are already in go on.
+- **Finish:** press it on a board and say who won, or that it was a draw. The board becomes small for everybody, under **Finished**, and keeps that result even if its phone goes on filming. Press it there, and then **Bring back**, if it was a mistake.
+
 With the app already open, there is no need to scan: on the Home screen, press **Join a room as a viewer** or **Join a room as a camera** and write the six letters and numbers of the room.
 
 **To share a game that has already started:** press **Share**, then **Share live**, and let the others scan the code.
@@ -158,7 +163,7 @@ With the app already open, there is no need to scan: on the Home screen, press *
 - Back on the Home screen, your board stays in the room as "Paused". To show a saved game there, open it and press **Share**, then **Show it in the room**.
 - **Stop sharing** takes your board out of the room. If you opened the room with **Share live** and nobody else has a board in it, the room ends.
 - If the page that has the room is loaded again, the room comes back with the same code and the others connect again by themselves. In the same browser, the address of the room opens it again too.
-- The room is not saved anywhere. A board that is not connected disappears after two hours.
+- Only the browser that opened the room keeps its finished games, until it opens another room. Any other board that is not connected disappears after two hours.
 - The devices connect directly to the one that has the room, so they can know each other's internet address (IP). The service of [PeerJS](https://peerjs.com) helps them to find each other. It sees those addresses and the code of the room, but not the moves. A server of Google (`stun.l.google.com`) tells each device its own address, so it sees it too. **Save in my games** keeps a copy of a game you are watching.
 
 ## Settings and keyboard

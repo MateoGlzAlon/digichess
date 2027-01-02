@@ -464,6 +464,7 @@ button.tile, .file .tile { justify-content: flex-start; gap: 12px; min-height: 8
 }
 @media (max-height: 500px) { .grip { display: none; } } /* a phone lying on its side has no room to spare */
 @media (prefers-reduced-motion: no-preference) {
+  [role=switch], [role=switch]::before { transition: background-color .15s, transform .15s; }
   button, .button, .file label { transition: background-color .15s, border-color .15s, transform .1s; }
   dialog[open], #notice { animation: rise .2s cubic-bezier(.2, .8, .2, 1); }
   @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
@@ -472,7 +473,7 @@ button.tile, .file .tile { justify-content: flex-start; gap: 12px; min-height: 8
 /* ---- sharing, rooms and the games of others */
 #open-share[data-live]::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #d99a00; }
 #open-share[data-live=live]::before { background: #55b48f; }
-#open-share[data-live=refused]::before { background: #f0958a; }
+#open-share:is([data-live=refused], [data-live=closed])::before { background: #f0958a; }
 #open-share[data-live] .icon { display: none; }
 .qr { display: block; width: min(100%, 240px); height: auto; border-radius: 8px; }
 #share { display: grid; gap: 24px; }
@@ -489,7 +490,7 @@ button.tile, .file .tile { justify-content: flex-start; gap: 12px; min-height: 8
 #share-state { display: flex; align-items: center; gap: 8px; margin: 16px 0 12px; }
 #share-state::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--wait); }
 #share-state[data-state=live]::before { background: var(--on); }
-#share-state[data-state=refused]::before { background: var(--red); }
+#share-state:is([data-state=refused], [data-state=closed])::before { background: var(--red); }
 #invite { display: grid; justify-items: center; gap: 16px; text-align: center; }
 #invite p { margin-bottom: 8px; }
 #share #invite .hint { margin: 0 0 12px; }
@@ -500,14 +501,21 @@ button.tile, .file .tile { justify-content: flex-start; gap: 12px; min-height: 8
 #room-head > .qr { display: none; }
 :fullscreen #room-head { justify-content: start; }
 :fullscreen #room-head > .qr { display: block; width: 128px; }
-:fullscreen [data-screen=room] :is(header, #add-board, #show-invite, #choose-boards) { display: none; }
+:fullscreen [data-screen=room] :is(header, #add-board, #show-invite, #choose-boards, #new-boards) { display: none; }
 :fullscreen #room-head .row { margin-left: auto; }
 #room-head .row { flex: 0 1 24rem; flex-wrap: nowrap; }
 #room-head .row > :not(#big) { flex: 1 1 0; min-width: 0; padding-inline: 8px; }
 @media (max-width: 359px) { #room-head .row > :not(#big) .icon { display: none; } }
 #choose-boards { padding-inline: 8px; }
-#room-head:has(#choose-boards) { column-gap: 12px; }
-#room-head:has(#choose-boards) > div:not(.qr, .row) { flex: 1 1 8.5rem; min-width: 0; } /* the button stays beside the name of the room */
+#new-boards { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; cursor: pointer; }
+[role=switch] { appearance: none; flex: none; position: relative; width: 48px; height: 28px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 14px; background: var(--field); cursor: pointer; }
+[role=switch]::before { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; }
+[role=switch]:checked { background: var(--on); }
+[role=switch]:checked::before { transform: translateX(20px); }
+@media (max-width: 859px) { #new-boards { order: 1; flex: 1 0 100%; } }
+@media (min-width: 860px) { #room-head .row:not(:has(#add-board)) { flex-basis: 13rem; } } /* Invite alone keeps its size */
+#room-head:has(#choose-boards, #new-boards) { column-gap: 12px; }
+#room-head:has(#choose-boards, #new-boards) > div:not(.qr, .row) { flex: 1 1 8.5rem; min-width: 0; } /* the button stays beside the name of the room */
 #choices { grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr)); margin-bottom: 20px; }
 #choices label { min-height: 66px; } /* two lines: long names do not make some taller */
 #choices span { max-width: 100%; overflow-wrap: anywhere; text-align: center; }
@@ -519,6 +527,18 @@ button.tile, .file .tile { justify-content: flex-start; gap: 12px; min-height: 8
 #boards[data-fit] .card > span:not(.board) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #boards[data-fit] .card-state { display: block; }
 #boards[data-fit] .card-state::before { display: inline-block; margin-right: 8px; }
+#boards li { position: relative; }
+.finish { position: absolute; right: 13px; bottom: 13px; }
+li:has(> .finish) .card > span:nth-last-child(-n+2) { padding-right: 84px; }
+#boards[data-fit] .finish { bottom: 9px; min-height: 28px; padding: 0 8px; font-size: .875rem; }
+#boards[data-fit] li:has(> .finish) .card > span:nth-last-child(2) { padding-right: 0; }
+#boards[data-fit] li:has(> .finish) .card-state { padding-right: 64px; }
+#finished { padding-top: 16px; }
+#finished h3 { margin: 0 0 8px; }
+#finished ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+#finished button { justify-content: space-between; gap: 8px; width: 100%; padding-inline: 12px; }
+#finished span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#finished strong { flex: none; font-weight: 500; }
 #boards li { width: 100%; max-width: max(260px, 100dvh - 260px); } /* few boards grow, but each one fits on the screen */
 .card { display: grid; grid-template-columns: 100%; justify-items: start; align-content: start; gap: 4px; width: 100%; padding: 12px; border-radius: 12px; text-align: left; font-weight: 400; line-height: 1.5; }
 .card .board { container-type: inline-size; width: 100%; margin-bottom: 8px; }

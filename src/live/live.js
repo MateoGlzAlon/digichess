@@ -78,7 +78,8 @@ export function takeOut({ room, id, key }, connect = connectTo) {
   const timer = setTimeout(end, OPENING)
 }
 
-// Keeps a board up to date in a room. onState: 'live', 'offline', 'missing' or 'blocked' (it keeps trying), or 'refused' (full, not its key, or a wrong board).
+// Keeps a board up to date in a room. onState: 'live', 'offline', 'missing' or 'blocked' (it keeps trying), 'closed' (the room takes no new boards now),
+// 'finished' (the creator of the room ended this game), or 'refused' (full, not its key, or a wrong board).
 export function publish({ room, id, key, onState = () => {}, connect = connectTo }) {
   let board = null, text = null, sent = null, state = null, over = false, timer = null
 
@@ -89,17 +90,19 @@ export function publish({ room, id, key, onState = () => {}, connect = connectTo
   function send() {
     clearTimeout(timer)
     timer = null
-    if (over || !board || !link.open) return
+    if (over || !link.open) return
+    if (!board) return link.send({ type: 'ask', id, key })
     sent = text
     link.send({ type: 'put', key, board })
   }
 
   const link = keepLink(room, connect, {
-    onOpen() { if (board) send(); else tell(null) }, // nothing to show yet, but there is a connection
+    onOpen: send,
     onLost: tell,
     onMessage({ type, answer }) {
+      if (type === 'again') return send()
       if (type !== 'answer') return
-      tell(answer === 'ok' ? 'live' : 'refused')
+      tell(answer === 'ok' ? board && 'live' : ['closed', 'finished'].includes(answer) ? answer : 'refused')
       if (answer === 'refused') { over = true; link.end() }
       else if (answer === 'full') timer ??= setTimeout(send, EVERY) // there can be a place later
     },
@@ -142,7 +145,7 @@ export function watch({ room, onBoards, onState = () => {}, connect = connectTo 
   // The browser that has the room is another device: what it sends is not to be trusted.
   function add(sent) {
     const board = readBoard(sent)
-    if (board) boards.set(board.id, { ...board, online: sent.online === true })
+    if (board) boards.set(board.id, { ...board, online: sent.online === true, final: sent.final === true })
   }
 
   const link = keepLink(room, connect, {

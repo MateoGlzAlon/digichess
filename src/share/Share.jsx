@@ -75,7 +75,7 @@ export default function Share({ game, ply, flipped, sharing, onDetails }) {
       {sharing.room && sharing.showing ? (
         <section>
           <Invite room={sharing.room} host={sharing.host} />
-          <p id="share-state" role="status" data-state={sharing.state}>{{ live: 'The room sees this board', offline: 'No connection. Trying again', missing: 'The page that opened the room is closed. Trying again', blocked: 'This network does not let the two devices connect. Try with both on the same Wi-Fi', refused: 'The room is full or did not accept this board' }[sharing.state] ?? 'Connecting'}</p>
+          <p id="share-state" role="status" data-state={sharing.state}>{{ live: 'The room sees this board', offline: 'No connection. Trying again', missing: 'The page that opened the room is closed. Trying again', blocked: 'This network does not let the two devices connect. Try with both on the same Wi-Fi', closed: 'This room takes no new boards now', finished: 'The room finished this game', refused: 'The room is full or did not accept this board' }[sharing.state] ?? 'Connecting'}</p>
           <div className="even">
             <a id="open-room" className="button" href={`#room=${sharing.room}`} target="_blank" rel="noreferrer"><Icon name="boards" />See the room</a>
             <button type="button" id="stop-sharing" className="danger" onClick={sharing.stop}>Stop sharing</button>

@@ -21,13 +21,16 @@ export function readBoard(board) {
   } catch { return null }
 }
 
-// Passes the boards on to everybody who watches. A link is { send(message), close(), local }, where local is a link inside this page.
-export function createTable({ now = Date.now, ...limits } = {}) {
+// Passes the boards on to everybody who watches. closed: it takes no new boards. finished: [{ key, result, board }], the games that the
+// creator of the room ended, which stay as they were. onChange({ closed, finished }) keeps both. A link is { send(message), close(), local }, where local is a link inside this page.
+export function createTable({ now = Date.now, closed = false, finished = [], onChange = () => {}, ...limits } = {}) {
   const limit = { ...LIMITS, ...limits }
-  const boards = new Map() // id -> { key, link, left, board }, where link is null while it is not connected
+  const boards = new Map() // id -> { key, link, left, board, result }, where link is null while it is not connected, and only a finished one has a result
+  for (const { key, result, board } of finished) if (readBoard(board)) boards.set(board.id, { key, link: null, left: now(), board: readBoard(board), result })
   const links = new Map() // link -> { heard, watches }
 
-  const shown = ({ board, link }) => ({ ...board, online: !!link })
+  const shown = ({ board, link, result }) => ({ ...board, online: !!link, ...result && { result, status: 'finished', final: true } })
+  const changed = () => onChange({ closed, finished: [...boards.values()].filter(seat => seat.result).map(({ key, result, board }) => ({ key, result, board })) })
   const tell = message => { for (const [link, { watches }] of links) if (watches) link.send(message) }
 
   function put(link, key, sent) {
@@ -35,6 +38,8 @@ export function createTable({ now = Date.now, ...limits } = {}) {
     if (!board || !isText(key, 64) || !KEY.test(key)) return 'wrong'
     const old = boards.get(board.id)
     if (old && old.key !== key) return 'refused'
+    if (old?.result) { old.link = link; return 'finished' }
+    if (!old && closed) return 'closed'
     if (!old && boards.size >= limit.boards) return 'full'
     const seat = { key, link, left: null, board }
     boards.set(board.id, seat) // an old one keeps its place
@@ -42,7 +47,14 @@ export function createTable({ now = Date.now, ...limits } = {}) {
     return 'ok'
   }
 
+  // What would happen to a board, before it has anything to show.
+  function ask(id, key) {
+    const old = boards.get(id)
+    return old?.key === key && old.result ? 'finished' : !old && closed ? 'closed' : 'ok'
+  }
+
   function remove(id) {
+    if (boards.get(id).result) return
     boards.delete(id)
     tell({ type: 'left', id })
   }
@@ -58,6 +70,21 @@ export function createTable({ now = Date.now, ...limits } = {}) {
 
   return {
     get size() { return boards.size },
+    get closed() { return closed },
+    setClosed(next) {
+      closed = next
+      changed()
+      for (const link of links.keys()) link.send({ type: 'again' }) // whoever waits to show a board asks again
+    },
+    // Ends a game with a result, or lets it go on with null.
+    finish(id, result) {
+      const seat = boards.get(id)
+      if (!seat || result !== null && !RESULTS.includes(result)) return
+      Object.assign(seat, { result, left: now() })
+      changed()
+      tell({ type: 'board', board: shown(seat) })
+      seat.link?.send({ type: 'again' })
+    },
     // What to do with a new link, or null if there are too many.
     accept(link) {
       if (links.size >= limit.links) return null
@@ -70,6 +97,7 @@ export function createTable({ now = Date.now, ...limits } = {}) {
           state.heard = now()
           if (type === 'ping') link.send({ type: 'pong' })
           else if (type === 'put') link.send({ type: 'answer', answer: put(link, key, board) })
+          else if (type === 'ask') link.send({ type: 'answer', answer: ask(id, key) })
           else if (type === 'remove' && boards.get(id)?.key === key && key) remove(id)
           else if (type === 'watch') {
             state.watches = true

@@ -14,7 +14,8 @@ import { useBack } from '../ui/useBack.js'
 import { useKeepFocus } from '../ui/useKeepFocus.js'
 import { fitBoards } from './fit.js'
 import { watch } from './live.js'
-import { useHost, useReachable } from './useSharing.js'
+import { finishBoard, setClosed } from './peer.js'
+import { useClosed, useHost, useReachable } from './useSharing.js'
 import Viewer, { playersOf, RESULTS } from './Viewer.jsx'
 
 const known = new WeakMap() // the boards that have not changed are not played again
@@ -41,7 +42,8 @@ const stateOf = ({ status, online }) => status === 'finished' ? 'finished' : !on
 const NOTES = { finished: 'Finished', offline: 'Not connected', paused: 'Paused' }
 const noteOf = board => NOTES[stateOf(board)]
 
-function Card({ board, onOpen }) {
+// onFinish: only for the creator of the room.
+function Card({ board, onOpen, onFinish }) {
   const opening = useMemo(() => openingOf(board.moves), [board.moves])
   const last = board.moves.at(-1)?.san, note = noteOf(board)
   return (
@@ -52,6 +54,7 @@ function Card({ board, onOpen }) {
         <span>{RESULTS[board.result] ?? board.turn}<span className="hint">{[last, board.material].filter(Boolean).map(text => ` · ${text}`)}</span></span>
         <span className="hint card-state" data-state={stateOf(board)}>{note ?? ['Live', opening].filter(Boolean).join(' · ')}</span>
       </button>
+      {onFinish && <button className="finish" aria-label={`Finish ${board.title}`} onClick={onFinish}>Finish</button>}
     </li>
   )
 }
@@ -74,26 +77,50 @@ function useAwake() {
 }
 
 // On a computer all the boards are seen at once, as big as they can be. A phone scrolls.
-function Boards({ boards, onOpen }) {
+function Boards({ boards, onOpen, onFinish }) {
   const list = useRef(null)
   const [fit, setFit] = useState(null)
   const n = boards.length
   useLayoutEffect(() => {
     const measure = () => {
       const { top, width } = list.current.getBoundingClientRect()
-      const next = innerWidth < 860 ? null : fitBoards(n, width, innerHeight - top - scrollY - 16)
+      const next = innerWidth < 860 ? null : fitBoards(n, width, innerHeight - top - scrollY - 16 - (list.current.nextElementSibling?.offsetHeight ?? 0))
       setFit(old => old?.columns === next?.columns && old?.side === next?.side ? old : next)
     }
     measure()
-    const watcher = new ResizeObserver(measure) // the head of the room changes its height too
-    watcher.observe(document.querySelector('#room-head'))
+    const watcher = new ResizeObserver(measure) // the head of the room and the finished games change their height too
+    watcher.observe(list.current.parentElement)
     addEventListener('resize', measure)
     return () => { watcher.disconnect(); removeEventListener('resize', measure) }
   }, [n])
   return (
     <ul ref={list} id="boards" data-fit={!!fit || undefined} style={fit && { '--columns': fit.columns, '--side': `${fit.side}px` }}>
-      {boards.map(b => <Card key={b.id} board={b} onOpen={() => onOpen(b.id)} />)}
+      {boards.map(b => <Card key={b.id} board={b} onOpen={() => onOpen(b.id)} onFinish={onFinish && (() => onFinish(b.id))} />)}
     </ul>
+  )
+}
+
+const SHORT = { '1-0': '1–0', '0-1': '0–1', '1/2-1/2': '½–½' }
+
+// The games that the creator of the room finished take little space.
+function Finished({ boards, onOpen }) {
+  return (
+    <section id="finished">
+      <h3>Finished</h3>
+      <ul>{boards.map(b => <li key={b.id}><button onClick={() => onOpen(b.id)} aria-label={`${b.title}, ${RESULTS[b.result]}`}><span>{b.title}</span><strong>{SHORT[b.result]}</strong></button></li>)}</ul>
+    </section>
+  )
+}
+
+function Finish({ board, onFinish, onClose }) {
+  return (
+    <Dialog closable title="Finish the game" onClose={onClose}>
+      <p><strong>{board.title}</strong></p>
+      <p>Its board becomes small, below the others. You can bring it back later.</p>
+      <div className="even">
+        {[['1-0', 'White won'], ['1/2-1/2', 'Draw'], ['0-1', 'Black won']].map(([result, text]) => <button key={result} data-result={result} onClick={() => onFinish(result)}>{text}</button>)}
+      </div>
+    </Dialog>
   )
 }
 
@@ -128,11 +155,12 @@ function Choose({ boards, chosen, onChosen, onClose }) {
 export default function Room({ room }) {
   const [raw, setRaw] = useState(null)
   const [state, setState] = useState(null)
-  const host = useHost(room), reachable = useReachable(room)
+  const host = useHost(room), reachable = useReachable(room), closed = useClosed(room)
   const main = useRef(null)
   useKeepFocus(main)
   const [followed, setFollowed] = useState(null) // id of the board in big
   const [inviting, setInviting] = useState(false)
+  const [finishing, setFinishing] = useState(null) // id of the board that is getting its result
   const [choosing, setChoosing] = useState(false)
   const [chosen, setChosen] = useChosen(room)
   useEffect(() => watch({ room, onBoards: setRaw, onState: setState }), [room])
@@ -141,6 +169,7 @@ export default function Room({ room }) {
 
   const boards = useMemo(() => (raw ?? []).map(read).flatMap((board, i) => board ? [{ ...board, online: board.online && state === 'live', title: playersOf(board, `Board ${i + 1}`) }] : []), [raw, state])
   const some = boards.filter(b => chosen.includes(b.id)), seen = some.length ? some : boards
+  const done = seen.filter(b => b.final), ending = boards.find(b => b.id === finishing)
   const one = boards.find(b => b.id === followed)
   const goBack = useBack(!!one, () => setFollowed(null))
   useEffect(() => { scrollTo(0, 0) }, [followed])
@@ -156,6 +185,7 @@ export default function Room({ room }) {
   return (
     <div className="app" data-screen={one ? 'game' : 'room'} data-source="none" data-viewer>
       <Header>
+        {one && host && (one.final ? <button id="bring-back" onClick={() => { finishBoard(one.id, null); goBack() }}>Bring back</button> : <button id="finish-one" onClick={() => setFinishing(one.id)}>Finish</button>)}
         {one ? <button id="all-boards" onClick={goBack}><Icon name="back" />All boards</button>
           : <a id="go-home" className="button" href="#"><Icon name="back" />Home</a>}
       </Header>
@@ -170,23 +200,28 @@ export default function Room({ room }) {
                 {state === 'blocked' && <p>The room is open, but these two devices cannot connect directly. Put both on the same Wi-Fi, or try another network.</p>}
                 {state === 'missing' && <p>The page that opened the room must stay open. This one connects as soon as it is back.</p>}
               </div>
+              {host && <label id="new-boards"><span>New boards</span><input type="checkbox" role="switch" checked={!closed} onChange={e => setClosed(!e.target.checked)} /></label>}
               {boards.length > 1 && <button id="choose-boards" onClick={() => setChoosing(true)}>Choose boards</button>}
               <div className="row">
-                <a id="add-board" className="button primary" href={`#join=${room}`}><Icon name="plus" />Add board</a>
+                {!closed && <a id="add-board" className="button primary" href={`#join=${room}`}><Icon name="plus" />Add board</a>}
                 {boards.length > 0 && <button id="show-invite" onClick={() => setInviting(true)}><Icon name="qr" />Invite</button>}
                 {document.fullscreenEnabled && <button id="big" aria-label="Full screen" title="Full screen" onClick={big}><Icon name="corners" /></button>}
               </div>
             </div>
-            {boards.length > 0 ? <Boards boards={seen} onOpen={setFollowed} />
+            {boards.length > 0 ? <>
+              <Boards boards={seen.filter(b => !b.final)} onOpen={setFollowed} onFinish={host ? setFinishing : undefined} />
+              {done.length > 0 && <Finished boards={done} onOpen={setFollowed} />}
+            </>
               : raw && state !== 'missing' && (
                 <div id="empty-room">
-                  <p>The boards appear here when their games start. Each player scans this code and films a board.</p>
+                  <p>{closed ? 'New boards are off. Turn the switch on to let the players in.' : 'The boards appear here when their games start. Each player scans this code and films a board.'}</p>
                   <Invite filming room={room} host={host} />
                 </div>
               )}
           </div>
         )}
       </main>
+      {ending && <Finish board={ending} onFinish={result => { finishBoard(ending.id, result); setFinishing(null); if (one) goBack() }} onClose={() => setFinishing(null)} />}
       {choosing && <Choose boards={boards} chosen={some.map(b => b.id)} onChosen={setChosen} onClose={() => setChoosing(false)} />}
       {inviting && <Dialog closable title="Invite to the room" onClose={() => setInviting(false)}><Invite filming room={room} host={host} /></Dialog>}
     </div>

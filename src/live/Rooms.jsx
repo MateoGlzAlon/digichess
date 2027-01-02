@@ -19,6 +19,8 @@ function Names({ names, onNames }) {
 const WARNINGS = {
   blocked: 'This network blocks the connection. Connect to the same Wi-Fi as the screen that shows the room.',
   missing: 'This room is not open now. The page that opened it must stay open.',
+  closed: 'This room takes no new boards now. You can still watch.',
+  finished: 'The room finished your last game. To show another one, leave the room and scan its code again.',
   offline: 'No connection. Check the internet of this device.',
 }
 

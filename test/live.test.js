@@ -77,6 +77,47 @@ test('boards and links have a limit', () => {
   assert.ok(open(table))
 })
 
+test('a closed room takes no new boards, and tells who waits when it opens', () => {
+  let kept
+  const table = createTable({ onChange: rules => { kept = rules } }), one = open(table), two = open(table)
+  const ask = (seat, id) => { seat.say({ type: 'ask', id, key: KEY }); return seat.got.pop().answer }
+  one.put(A)
+  table.setClosed(true)
+  assert.deepEqual([one.got.pop(), two.got.pop()], [{ type: 'again' }, { type: 'again' }])
+  assert.deepEqual([ask(one, A), ask(two, B), one.put(A, board(['d4'])), two.put(B)], ['ok', 'closed', 'ok', 'closed'])
+  const back = createTable(kept) // the page of the room was loaded again
+  assert.equal(open(back).put(B), 'closed')
+  table.setClosed(false)
+  assert.equal(two.got.pop().type, 'again')
+  assert.equal(two.put(B), 'ok')
+})
+
+test('a finished game keeps its result whatever its phone does, until it is brought back', () => {
+  let now = 0, kept
+  const table = createTable({ now: () => now, onChange: rules => { kept = rules } }), mine = open(table), { got } = follow(table)
+  mine.put(A)
+  table.finish(A, '2-0')
+  assert.equal(got.length, 2, 'not a result')
+  table.finish(A, '1-0')
+  const finished = { ...board(), id: A, online: true, result: '1-0', status: 'finished', final: true }
+  assert.deepEqual(got.at(-1).board, finished)
+  assert.equal(mine.got.pop().type, 'again')
+  assert.equal(mine.put(A, board(['d4'])), 'finished')
+  mine.say({ type: 'remove', id: A, key: KEY })
+  mine.gone()
+  now = 3 * 3600_000
+  table.sweep()
+  assert.equal(table.size, 1)
+  const back = createTable({ ...kept, now: () => now }), again = open(back), late = follow(back)
+  assert.deepEqual(late.got[0].boards, [{ ...finished, online: false }], 'also after the page of the room is loaded again')
+  assert.equal(open(back).put(A, board(), OTHER), 'refused')
+  assert.equal(again.put(A, board(['d4'])), 'finished')
+  back.finish(A, null)
+  assert.equal(again.got.pop().type, 'again')
+  assert.equal(again.put(A, board(['d4'])), 'ok')
+  assert.deepEqual([late.got.at(-1).board.result, late.got.at(-1).board.final], ['*', undefined])
+})
+
 test('a board without its link is offline, comes back and is removed after two hours', () => {
   let now = 0
   const table = createTable({ now: () => now }), lost = open(table), home = open(table, true), { got, say } = follow(table)
@@ -146,6 +187,26 @@ test('the publisher sends only the last state and nothing private', t => {
   tick(60_000)
   assert.equal(links.length, 1)
   assert.deepEqual(states, ['live'])
+})
+
+test('a phone knows before it films that the room is closed, and shows its board when it opens', t => {
+  const { links, states, connect, onState, tick, puts } = fakeRoom(t), [ask] = [{ type: 'ask', id: A, key: KEY }]
+  const mine = publish({ room: ROOM, id: A, key: KEY, connect, onState }), [link] = links
+  link.open()
+  assert.deepEqual(link.sent, [ask])
+  answer(link, 'closed')
+  link.message({ type: 'again' })
+  assert.deepEqual(link.sent, [ask, ask])
+  answer(link, 'ok')
+  mine.update(board())
+  tick(100)
+  answer(link, 'closed')
+  link.message({ type: 'again' })
+  assert.equal(puts(link).length, 2)
+  answer(link, 'ok')
+  answer(link, 'finished')
+  assert.deepEqual(states, ['closed', null, 'closed', 'live', 'finished'])
+  mine.leave()
 })
 
 test('leaving keeps the board in the room, and stopping without a link still takes it out', t => {
