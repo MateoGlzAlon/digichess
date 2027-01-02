@@ -41,7 +41,6 @@ The part after the `#` chooses the page: `#room=ABC234` shows a room, `#join=ABC
 | `src/game` | The digital board, the list of moves, the saved games, the PGN and the names of the openings |
 | `src/share` | The Share window, the links with a game inside and the QR codes |
 | `src/live` | The rooms: `table.js` keeps the boards in the browser that opened the room, `peer.js` connects the browsers, and `live.js` sends this board and follows those of the others |
-| `api` | The only code that runs outside the browser: a Vercel function that gives the rooms a pass for the relay |
 | `src/ui` | Dialogs, icons, settings, sounds, keyboard focus and the bars that change sizes |
 
 Outside the app:

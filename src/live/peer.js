@@ -8,19 +8,6 @@ const KEY = 'board2pgn-host'
 const MOST = 64 * 1024 // characters of a message to the room
 const DIRECT = 12_000 // ms to connect once both are found. Some networks never let them
 
-// Each device asks a server of Google for its internet address, which is enough on most home networks.
-const STUN = [{ urls: 'stun:stun.l.google.com:19302' }]
-
-// The one that joins also brings a relay, for the networks that do not let the two connect, like those of many phones. See api/turn.js.
-// The browser only uses it when there is no direct way.
-async function relay() {
-  try {
-    const answer = await fetch('/api/turn', { method: 'POST', signal: AbortSignal.timeout(4000) })
-    const { iceServers } = await answer.json()
-    return Array.isArray(iceServers) && iceServers.length ? iceServers : STUN
-  } catch { return STUN } // not on Vercel, or without its key
-}
-
 let own = null // the room of this browser: { room, token, shared, table, ready, reachable, free, retry }. Without a table, another tab has it
 const listeners = new Set()
 const tell = () => listeners.forEach(run => run())
@@ -70,7 +57,7 @@ async function findable(mine) {
     try {
       const { Peer } = await import('peerjs')
       if (own !== mine) return
-      peer = mine.peer = track(new Peer(nameOf(mine.room), { token: mine.token, debug: 0, config: { iceServers: STUN } })) // the token gives the name back after a reload
+      peer = mine.peer = track(new Peer(nameOf(mine.room), { token: mine.token, debug: 0 })) // the token gives the name back after a reload
     } catch { return again() }
     peer.on('open', () => { fails = 0; mine.reachable = true; tell() })
     peer.on('disconnected', () => { if (own === mine) again() })
@@ -169,9 +156,9 @@ export function connect(room, on) {
       close = seat.gone
       return on.open()
     }
-    const [{ Peer }, iceServers] = await Promise.all([import('peerjs'), relay()])
+    const { Peer } = await import('peerjs')
     if (over) return
-    const peer = track(new Peer(newKey(20), { debug: 0, config: { iceServers } }))
+    const peer = track(new Peer(newKey(20), { debug: 0 }))
     let conn, direct, opened = false
     close = () => {
       clearTimeout(direct)

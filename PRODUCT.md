@@ -44,7 +44,7 @@ It runs from Docker (`make provision`) or with Node (`npm run dev`).
 - The same video can give slightly different moves each time.
 - The game must start from the initial position. The camera must not move; the board may slide a little.
 - Games are saved only in the browser. `make deprovision` makes the app forget them.
-- A game can be shared as a link with its moves inside, or live in a room with several boards. The browser that opens a room is its server, and the others connect directly to it. PeerJS, a free public service, helps them to find each other. When their networks do not allow it, a relay of Cloudflare can pass the moves on.
+- A game can be shared as a link with its moves inside, or live in a room with several boards. The browser that opens a room is its server, and the others connect directly to it. PeerJS, a free public service, helps them to find each other.
 - Not tested: rooms with real phones, real phones as cameras, physical cameras, and Safari with the current model.
 
 ## Brand Commitments

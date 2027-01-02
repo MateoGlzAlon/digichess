@@ -72,15 +72,7 @@ The [manual](docs/manual.md#watch-several-boards-together) explains it step by s
 
 The network runs in the browser, with [ONNX Runtime Web](https://onnxruntime.ai). It was trained only on synthetic pictures, and [src/model/](src/model/README.md) has everything to train it again. The rules come from [chess.js](https://github.com/jhlywa/chess.js).
 
-The live rooms have no server of their own: the browser that opens a room passes the moves on to the others, which connect directly to it with WebRTC. Only to find each other they use the free public service of [PeerJS](https://peerjs.com), which does not see the moves, and a server of Google that tells each device its internet address. Some networks, like those of many phones, do not let two devices connect directly: for them the site can have a relay, which passes the moves on without being able to read them.
-
-To have the relay on Vercel, where it is free up to 1,000 GB a month:
-
-1. In the [Cloudflare dashboard](https://dash.cloudflare.com), open **Realtime > TURN Server** and create a key.
-2. In the Vercel project, add its ID as `TURN_KEY_ID` and its secret as `TURN_KEY_TOKEN`, under **Settings > Environment Variables**.
-3. Deploy again.
-
-Without them the rooms still work where a direct connection is possible.
+The live rooms have no server of their own: the browser that opens a room passes the moves on to the others, which connect directly to it with WebRTC. Only to find each other they use the free public service of [PeerJS](https://peerjs.com), which does not see the moves, and a server of Google that tells each device its internet address. Some networks do not let two devices connect directly.
 
 ## Accuracy
 
