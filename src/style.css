@@ -500,11 +500,17 @@ button.tile, .file .tile { justify-content: flex-start; gap: 12px; min-height: 8
 #room-head > .qr { display: none; }
 :fullscreen #room-head { justify-content: start; }
 :fullscreen #room-head > .qr { display: block; width: 128px; }
-:fullscreen [data-screen=room] :is(header, #add-board, #show-invite) { display: none; }
+:fullscreen [data-screen=room] :is(header, #add-board, #show-invite, #choose-boards) { display: none; }
 :fullscreen #room-head .row { margin-left: auto; }
 #room-head .row { flex: 0 1 24rem; flex-wrap: nowrap; }
 #room-head .row > :not(#big) { flex: 1 1 0; min-width: 0; padding-inline: 8px; }
 @media (max-width: 359px) { #room-head .row > :not(#big) .icon { display: none; } }
+#choose-boards { padding-inline: 8px; }
+#room-head:has(#choose-boards) { column-gap: 12px; }
+#room-head:has(#choose-boards) > div:not(.qr, .row) { flex: 1 1 8.5rem; min-width: 0; } /* the button stays beside the name of the room */
+#choices { grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr)); margin-bottom: 20px; }
+#choices label { min-height: 66px; } /* two lines: long names do not make some taller */
+#choices span { max-width: 100%; overflow-wrap: anywhere; text-align: center; }
 #room-head h2 { margin: 0; font-size: 1.5rem; }
 #room-head p { margin: 0; }
 [data-screen=room] main { max-width: 1760px; }

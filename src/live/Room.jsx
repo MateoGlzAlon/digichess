@@ -97,6 +97,33 @@ function Boards({ boards, onOpen }) {
   )
 }
 
+// The boards that this screen shows, for somebody who follows only some. None chosen means all.
+function useChosen(room) {
+  const key = `board2pgn-chosen-${room}`
+  const [chosen, setChosen] = useState(() => { try { return JSON.parse(sessionStorage.getItem(key)) ?? [] } catch { return [] } })
+  return [chosen, ids => {
+    setChosen(ids)
+    try { sessionStorage.setItem(key, JSON.stringify(ids)) } catch { /* it lasts until the page is loaded again */ }
+  }]
+}
+
+function Choose({ boards, chosen, onChosen, onClose }) {
+  return (
+    <Dialog closable title="Choose boards" onClose={onClose}>
+      <fieldset id="choices" className="choice">
+        <legend className="hint">Press the ones you want to see. With none, you see them all.</legend>
+        {boards.map(({ id, title }) => (
+          <label key={id}><input type="checkbox" checked={chosen.includes(id)} onChange={e => onChosen(e.target.checked ? [...chosen, id] : chosen.filter(x => x !== id))} /><span>{title}</span></label>
+        ))}
+      </fieldset>
+      <div className="even">
+        <button id="choose-all" disabled={!chosen.length} onClick={() => onChosen([])}>Show all</button>
+        <button id="choose-done" className="primary" onClick={e => e.target.closest('dialog').close()}>Done</button>
+      </div>
+    </Dialog>
+  )
+}
+
 // All the boards that share the code `room`. Its own code takes a phone to the page where it adds its board, see Joined.
 export default function Room({ room }) {
   const [raw, setRaw] = useState(null)
@@ -106,11 +133,14 @@ export default function Room({ room }) {
   useKeepFocus(main)
   const [followed, setFollowed] = useState(null) // id of the board in big
   const [inviting, setInviting] = useState(false)
+  const [choosing, setChoosing] = useState(false)
+  const [chosen, setChosen] = useChosen(room)
   useEffect(() => watch({ room, onBoards: setRaw, onState: setState }), [room])
   useAwake()
   useEffect(() => { document.title = `Room ${nice(room)} · Board2PGN` }, [room])
 
   const boards = useMemo(() => (raw ?? []).map(read).flatMap((board, i) => board ? [{ ...board, online: board.online && state === 'live', title: playersOf(board, `Board ${i + 1}`) }] : []), [raw, state])
+  const some = boards.filter(b => chosen.includes(b.id)), seen = some.length ? some : boards
   const one = boards.find(b => b.id === followed)
   const goBack = useBack(!!one, () => setFollowed(null))
   useEffect(() => { scrollTo(0, 0) }, [followed])
@@ -136,17 +166,18 @@ export default function Room({ room }) {
               {boards.length > 0 && <Qr text={`${openOrigin()}/#join=${room}`} label={`QR code of the room ${nice(room)}`} />}
               <div>
                 <h2>Room <span translate="no">{nice(room)}</span></h2>
-                <p className="hint" role="status">{wait || (!boards.length ? 'Waiting for the first board' : boards.length === 1 ? '1 board' : `${boards.length} boards`)}</p>
+                <p className="hint" role="status">{wait || (!boards.length ? 'Waiting for the first board' : boards.length === 1 ? '1 board' : `${some.length ? `${some.length} of ` : ''}${boards.length} boards`)}</p>
                 {state === 'blocked' && <p>The room is open, but these two devices cannot connect directly. Put both on the same Wi-Fi, or try another network.</p>}
                 {state === 'missing' && <p>The page that opened the room must stay open. This one connects as soon as it is back.</p>}
               </div>
+              {boards.length > 1 && <button id="choose-boards" onClick={() => setChoosing(true)}>Choose boards</button>}
               <div className="row">
                 <a id="add-board" className="button primary" href={`#join=${room}`}><Icon name="plus" />Add board</a>
                 {boards.length > 0 && <button id="show-invite" onClick={() => setInviting(true)}><Icon name="qr" />Invite</button>}
                 {document.fullscreenEnabled && <button id="big" aria-label="Full screen" title="Full screen" onClick={big}><Icon name="corners" /></button>}
               </div>
             </div>
-            {boards.length > 0 ? <Boards boards={boards} onOpen={setFollowed} />
+            {boards.length > 0 ? <Boards boards={seen} onOpen={setFollowed} />
               : raw && state !== 'missing' && (
                 <div id="empty-room">
                   <p>The boards appear here when their games start. Each player scans this code and films a board.</p>
@@ -156,6 +187,7 @@ export default function Room({ room }) {
           </div>
         )}
       </main>
+      {choosing && <Choose boards={boards} chosen={some.map(b => b.id)} onChosen={setChosen} onClose={() => setChoosing(false)} />}
       {inviting && <Dialog closable title="Invite to the room" onClose={() => setInviting(false)}><Invite filming room={room} host={host} /></Dialog>}
     </div>
   )

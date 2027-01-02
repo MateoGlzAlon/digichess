@@ -147,7 +147,7 @@ The browser that opens the room passes the moves on to the others. **Keep that p
 2. Each player scans the QR code with the phone, writes the names if they want, puts the phone on its stand and presses **Film my board**. Then the game starts as usual.
 3. All the boards are seen at once on a computer, also in a simultaneous exhibition with 12 players. The button with four corners fills the screen. The code stays in sight, so more people can join.
 4. The dot of each board is green while its game goes on, amber when it is paused and grey when it is finished or not connected.
-5. Whoever only wants to watch presses **Only watch** after scanning the code. Press a board to see it big.
+5. Whoever only wants to watch presses **Only watch** after scanning the code, or **Join a room as a viewer** on the Home screen. Press a board to see it big, or **Choose boards** to see only some of them. The choice is only for your screen.
 
 With the app already open, there is no need to scan: on the Home screen, press **Join a room as a viewer** or **Join a room as a camera** and write the six letters and numbers of the room.
 
