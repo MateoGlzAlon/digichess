@@ -137,17 +137,17 @@ The link opens the public page, [board2pgn.glzalomateo.dev](https://board2pgn.gl
 
 ## Watch several boards together
 
-A room shows the boards of several phones at once, live. It works on the public page too, and the devices do not have to be on the same Wi-Fi. They need internet to join.
+A room shows the boards of several phones at once, live. It works on the public page too. The devices need internet to join, and it is best to have them all on the same Wi-Fi: with mobile data the connection is often blocked, and the phone says so.
 
 The browser that opens the room passes the moves on to the others. **Keep that page open and visible:** when it is closed, the room stops. Open it on a computer if you can, because a phone stops the page when it is locked or shows another app.
 
 **To show the games on a big screen:**
 
 1. On the Home screen of that computer, press **Open a room**.
-2. Each person scans the QR code with the phone. It opens the public page.
-3. The button with four corners fills the screen. The code stays in sight, so more people can join.
+2. Each player scans the QR code with the phone, writes the names if they want, puts the phone on its stand and presses **Film my board**. Then the game starts as usual.
+3. All the boards are seen at once on a computer, also in a simultaneous exhibition with 12 players. The button with four corners fills the screen. The code stays in sight, so more people can join.
 4. The dot of each board is green while its game goes on, amber when it is paused and grey when it is finished or not connected.
-5. To only watch, press a board. To add a board, press **Add board**, write the names if you want and start the game as usual.
+5. Whoever only wants to watch presses **Only watch** after scanning the code. Press a board to see it big.
 
 With the app already open, there is no need to scan: on the Home screen, press **Join a room as a viewer** or **Join a room as a camera** and write the six letters and numbers of the room.
 

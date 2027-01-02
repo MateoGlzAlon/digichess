@@ -95,7 +95,7 @@ export function publish({ room, id, key, onState = () => {}, connect = connectTo
   }
 
   const link = keepLink(room, connect, {
-    onOpen: send,
+    onOpen() { if (board) send(); else tell(null) }, // nothing to show yet, but there is a connection
     onLost: tell,
     onMessage({ type, answer }) {
       if (type !== 'answer') return

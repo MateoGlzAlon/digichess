@@ -77,7 +77,12 @@ try {
     const Real = RTCPeerConnection
     window.RTCPeerConnection = class extends Real { constructor(config) { super({ ...config, iceServers: [], iceTransportPolicy: 'relay' }) } }
   })
-  const isBlocked = blocked.getByText('This network blocks the connection').waitFor({ timeout: 25000 })
+  // The page of the players says it before they film
+  const filming = await tab(blocked.context(), `#join=${room}`, () => {
+    const Real = RTCPeerConnection
+    window.RTCPeerConnection = class extends Real { constructor(config) { super({ ...config, iceServers: [], iceTransportPolicy: 'relay' }) } }
+  })
+  const isBlocked = Promise.all([blocked, filming].map(page => page.getByText('This network blocks the connection').waitFor({ timeout: 25000 })))
   isBlocked.catch(() => {})
   await phone.click('.card')
   await waitMoves(phone, ['e4', 'e5', 'Nf3', 'Nc6'])
@@ -160,6 +165,8 @@ try {
   await isBlocked
   await noOverflow(blocked)
   await shot(blocked, 'room-blocked')
+  await noOverflow(filming)
+  await shot(filming, 'joined-blocked')
   await blocked.close()
 
   // Without the service of PeerJS nobody new can join, but the others go on
@@ -243,6 +250,23 @@ try {
   await viewer.getByText('Eva – Black').waitFor()
   await empty.click('#stop-sharing')
   await cards(viewer, 1)
+
+  // Twelve players at once: all their boards are seen without scrolling, and the code takes a phone to film
+  const many = await open('', { width: 1280, height: 720 })
+  await many.click('#new-room')
+  await many.click('#copy-room')
+  const invited = await many.evaluate(() => navigator.clipboard.readText())
+  const group = await open()
+  await group.evaluate(async room => {
+    const { publish } = await import('/src/live/live.js'), { newKey } = await import('/src/live/common.js')
+    for (let i = 1; i <= 12; i++) publish({ room, id: newKey(12), key: newKey(32) }).update({ game: 'a', white: '', black: `Player ${i}`, result: '*', date: '', status: 'playing', moves: [{ san: 'e4' }] })
+  }, /#join=(.+)/.exec(invited)[1])
+  await cards(many, 12)
+  await many.waitForFunction(() => [...document.querySelectorAll('.card')].every(c => c.getBoundingClientRect().bottom <= innerHeight) && document.documentElement.scrollHeight <= innerHeight)
+  await noOverflow(many)
+  await shot(many, 'room-twelve')
+  await many.context().close()
+  await group.context().close()
 
   // Stop sharing ends a room that was opened to share a game, also if another tab of the same browser shows it
   const alone = await open()

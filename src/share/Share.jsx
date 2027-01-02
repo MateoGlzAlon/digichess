@@ -8,9 +8,9 @@ import { gameToHash } from './link.js'
 import { boardPicture } from './picture.js'
 import Qr from './Qr.jsx'
 
-// The code that phones scan to enter a room. host: the room is in this browser.
-export function Invite({ room, host }) {
-  const link = `${openOrigin()}/#room=${room}`
+// The code that phones scan to enter a room. host: the room is in this browser. filming: they come to add a board, not only to watch.
+export function Invite({ room, host, filming }) {
+  const link = `${openOrigin()}/#${filming ? 'join' : 'room'}=${room}`
   return (
     <div id="invite">
       <Qr text={link} label={`QR code of the room ${nice(room)}`} />

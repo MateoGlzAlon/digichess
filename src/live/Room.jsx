@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Board from '../game/Board.jsx'
 import { chessAt, materialText, turnText } from '../game/game.js'
 import { openingOf } from '../game/openings.js'
@@ -12,6 +12,7 @@ import Header from '../ui/Header.jsx'
 import Icon from '../ui/Icon.jsx'
 import { useBack } from '../ui/useBack.js'
 import { useKeepFocus } from '../ui/useKeepFocus.js'
+import { fitBoards } from './fit.js'
 import { watch } from './live.js'
 import { useHost, useReachable } from './useSharing.js'
 import Viewer, { playersOf, RESULTS } from './Viewer.jsx'
@@ -72,7 +73,31 @@ function useAwake() {
   }, [])
 }
 
-// All the boards that share the code `room`. A phone that comes from the QR can watch, or add its own board.
+// On a computer all the boards are seen at once, as big as they can be. A phone scrolls.
+function Boards({ boards, onOpen }) {
+  const list = useRef(null)
+  const [fit, setFit] = useState(null)
+  const n = boards.length
+  useLayoutEffect(() => {
+    const measure = () => {
+      const { top, width } = list.current.getBoundingClientRect()
+      const next = innerWidth < 860 ? null : fitBoards(n, width, innerHeight - top - scrollY - 16)
+      setFit(old => old?.columns === next?.columns && old?.side === next?.side ? old : next)
+    }
+    measure()
+    const watcher = new ResizeObserver(measure) // the head of the room changes its height too
+    watcher.observe(document.querySelector('#room-head'))
+    addEventListener('resize', measure)
+    return () => { watcher.disconnect(); removeEventListener('resize', measure) }
+  }, [n])
+  return (
+    <ul ref={list} id="boards" data-fit={!!fit || undefined} style={fit && { '--columns': fit.columns, '--side': `${fit.side}px` }}>
+      {boards.map(b => <Card key={b.id} board={b} onOpen={() => onOpen(b.id)} />)}
+    </ul>
+  )
+}
+
+// All the boards that share the code `room`. Its own code takes a phone to the page where it adds its board, see Joined.
 export default function Room({ room }) {
   const [raw, setRaw] = useState(null)
   const [state, setState] = useState(null)
@@ -108,7 +133,7 @@ export default function Room({ room }) {
         {one ? <Viewer key={`${one.id} ${one.game}`} game={one} title={one.title} note={noteOf(one)} saveId={`${one.id}-${one.game}`} /> : (
           <div id="room">
             <div id="room-head">
-              {boards.length > 0 && <Qr text={`${openOrigin()}/#room=${room}`} label={`QR code of the room ${nice(room)}`} />}
+              {boards.length > 0 && <Qr text={`${openOrigin()}/#join=${room}`} label={`QR code of the room ${nice(room)}`} />}
               <div>
                 <h2>Room <span translate="no">{nice(room)}</span></h2>
                 <p className="hint" role="status">{wait || (!boards.length ? 'Waiting for the first board' : boards.length === 1 ? '1 board' : `${boards.length} boards`)}</p>
@@ -121,17 +146,17 @@ export default function Room({ room }) {
                 {document.fullscreenEnabled && <button id="big" aria-label="Full screen" title="Full screen" onClick={big}><Icon name="corners" /></button>}
               </div>
             </div>
-            {boards.length > 0 ? <ul id="boards">{boards.map(b => <Card key={b.id} board={b} onOpen={() => setFollowed(b.id)} />)}</ul>
+            {boards.length > 0 ? <Boards boards={boards} onOpen={setFollowed} />
               : raw && state !== 'missing' && (
                 <div id="empty-room">
-                  <p>The boards appear here when their games start. Whoever scans this code can watch, or add a board.</p>
-                  <Invite room={room} host={host} />
+                  <p>The boards appear here when their games start. Each player scans this code and films a board.</p>
+                  <Invite filming room={room} host={host} />
                 </div>
               )}
           </div>
         )}
       </main>
-      {inviting && <Dialog closable title="Invite to the room" onClose={() => setInviting(false)}><Invite room={room} host={host} /></Dialog>}
+      {inviting && <Dialog closable title="Invite to the room" onClose={() => setInviting(false)}><Invite filming room={room} host={host} /></Dialog>}
     </div>
   )
 }

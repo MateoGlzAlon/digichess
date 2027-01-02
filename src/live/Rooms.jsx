@@ -16,17 +16,26 @@ function Names({ names, onNames }) {
   </>
 }
 
-// The room where this board will be shown.
-export function Joined({ room, names, onNames, onLeave }) {
+const WARNINGS = {
+  blocked: 'This network blocks the connection. Connect to the same Wi-Fi as the screen that shows the room.',
+  missing: 'This room is not open now. The page that opened it must stay open.',
+  offline: 'No connection. Check the internet of this device.',
+}
+
+// What a phone shows after it scans the code of a room: the start of its board.
+export function Joined({ room, state, names, onNames, onLeave, children }) {
   return (
     <section id="joined">
-      <h3>Your next game will be shown in room {nice(room)}</h3>
-      <p>The room sees the moves, the names, the date and the result, never the video.</p>
+      <h2>Room <span translate="no">{nice(room)}</span></h2>
+      <p>Put the phone on its stand, with the whole board in the picture.</p>
       <div className="fields"><Names names={names} onNames={onNames} /></div>
+      <div role="status">{WARNINGS[state] && <p id="room-warning">{WARNINGS[state]}</p>}</div>
+      {children}
       <div className="even">
-        <button id="see-room" onClick={() => enter(room)}><Icon name="boards" />See the room</button>
+        <button id="see-room" onClick={() => enter(room)}>Only watch</button>
         <button id="leave-room" onClick={onLeave}>Leave the room</button>
       </div>
+      <p className="hint">The room sees the moves, the names, the date and the result, never the video.</p>
     </section>
   )
 }

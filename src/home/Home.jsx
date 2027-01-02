@@ -13,15 +13,16 @@ const EXAMPLE = [['e4'], ['e5'], ['Nf3'], ['Nc6'], ['Bc4'], ['Bc5'], ['c3'], ['N
 export default function Home({ game, opening, room, names, onNames, games, note, onCamera, onResume, onCancel, onFile, onExample, onOpen, onDelete, onOpenGame, onEditGame, onDeleteGame, onImport, onExport }) {
   const count = game.moves.length && moveCount(chessAt(game.moves))
   const day = dayOf(game.date), doubts = toCheck(game.moves).length
-  const rooms = !room.room
+  const camera = <Tile id="use-camera" className="primary" icon="camera" title={opening === 'camera' ? 'Opening the camera…' : room.room ? 'Film my board' : 'Use the camera'} text={room.room ? 'Start from the initial position' : 'Record the game on your board'} disabled={!!opening} onClick={onCamera} />
   return (
     <section id="home">
       <div id="intro">
-        <h2>Film the board, keep the game</h2>
-        <p>Board2PGN watches your real chessboard, shows the moves live and saves them as a PGN file.</p>
-        {room.room && <Joined room={room.room} names={names} onNames={onNames} onLeave={room.stop} />}
+        {room.room ? <Joined room={room.room} state={room.state} names={names} onNames={onNames} onLeave={room.stop}>{camera}</Joined> : <>
+          <h2>Film the board, keep the game</h2>
+          <p>Board2PGN watches your real chessboard, shows the moves live and saves them as a PGN file.</p>
+        </>}
         <div className="tiles">
-          <Tile id="use-camera" className="primary" icon="camera" title={opening === 'camera' ? 'Opening the camera…' : 'Use the camera'} text="Record the game on your board" disabled={!!opening} onClick={onCamera} />
+          {!room.room && camera}
           <span className="file">
             <input type="file" id="video-file" accept="video/*" disabled={!!opening} onChange={e => {
               const [file] = e.target.files
@@ -30,8 +31,8 @@ export default function Home({ game, opening, room, names, onNames, games, note,
             }} />
             <label className="tile" htmlFor="video-file"><TileText icon="video" title={opening === 'file' ? 'Opening the video…' : 'Open a video'} text="Read a game filmed before" /></label>
           </span>
-          <Tile id="open-example" icon="play" title={opening === 'example' ? 'Loading the example…' : 'Try an example'} text="See it work without a board" disabled={!!opening} onClick={onExample} />
-          {rooms && <Rooms disabled={!!opening} names={names} onNames={onNames} onCamera={onCamera} />}
+          {!room.room && <Tile id="open-example" icon="play" title={opening === 'example' ? 'Loading the example…' : 'Try an example'} text="See it work without a board" disabled={!!opening} onClick={onExample} />}
+          {!room.room && <Rooms disabled={!!opening} names={names} onNames={onNames} onCamera={onCamera} />}
         </div>
         {opening ? <button id="cancel-opening" className="quiet" onClick={onCancel}>Cancel</button>
           : <p className="hint">Start from the initial position, with all 64 squares in the picture, and keep the camera still. The video never leaves this device.</p>}
