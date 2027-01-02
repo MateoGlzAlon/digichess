@@ -166,6 +166,7 @@ export default function App() {
     setSize(next)
     setResume(goOn)
     setOpening(null)
+    setRough(false)
     changeCorners(initial)
     if (fromUrl) start(kind, initial, goOn)
     else {
@@ -691,7 +692,7 @@ export default function App() {
         <Dialog title={question.title} onClose={() => setQuestion(null)}>
           <p>{question.text}</p>
           {question.moves && <Board moves={question.moves} ply={question.moves.length} />}
-          <form method="dialog" className="row end">
+          <form method="dialog" className="even">
             <button id="confirm-cancel">Cancel</button>
             <button id="confirm-ok" className="primary" onClick={question.onYes}>{question.action}</button>
           </form>

@@ -116,7 +116,7 @@ export default function Room({ room }) {
                 {state === 'missing' && <p>The page that opened the room must stay open. This one connects as soon as it is back.</p>}
               </div>
               <div className="row">
-                <a id="add-board" className="button primary" href={`#join=${room}`}><Icon name="plus" />Add my board</a>
+                <a id="add-board" className="button primary" href={`#join=${room}`}><Icon name="plus" />Add board</a>
                 {boards.length > 0 && <button id="show-invite" onClick={() => setInviting(true)}><Icon name="qr" />Invite</button>}
                 {document.fullscreenEnabled && <button id="big" aria-label="Full screen" title="Full screen" onClick={big}><Icon name="corners" /></button>}
               </div>

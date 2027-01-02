@@ -76,7 +76,10 @@ const sans = page => page.locator('#moves button').evaluateAll(bs => bs.map(b =>
 const waitMoves = (page, list) => page.waitForFunction(list =>
   [...document.querySelectorAll('#moves button')].map(b => b.dataset.san).join() === list.join(), list)
 // The page cuts what does not fit, so that it never scrolls sideways: here it has to be seen.
-const noOverflow = async (page, what = '') => assert.equal(await page.evaluate(() => {
+// The buttons of a group have the same size. #download has a row of its own.
+const evenButtons = async (page, what) => assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.even')]
+  .map(group => [...group.children].filter(b => b.id !== 'download').map(b => `${Math.round(b.offsetWidth)}x${Math.round(b.offsetHeight)}`)).filter(sizes => new Set(sizes).size > 1)), [], what)
+const noOverflow = async (page, what = '') => await evenButtons(page, what) ?? assert.equal(await page.evaluate(() => {
   document.querySelector('.app').style.overflow = 'visible'
   const list = document.querySelector('#moves')
   return Math.max(document.documentElement.scrollWidth - innerWidth, list ? list.scrollWidth - list.clientWidth : 0)
@@ -1133,6 +1136,7 @@ async function keyboardFocus() {
   assert.equal(await focused(), 'MAIN', 'focus after opening a video')
   await page.focus('#place-corners')
   await page.keyboard.press('Enter')
+  await page.locator('#start:enabled').waitFor()
   await page.focus('#start')
   await page.keyboard.press('Enter')
   await page.locator('[data-screen=game]').waitFor()

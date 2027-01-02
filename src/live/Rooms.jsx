@@ -23,9 +23,9 @@ export function Joined({ room, names, onNames, onLeave }) {
       <h3>Your next game will be shown in room {nice(room)}</h3>
       <p>The room sees the moves, the names, the date and the result, never the video.</p>
       <div className="fields"><Names names={names} onNames={onNames} /></div>
-      <div className="row">
+      <div className="even">
         <button id="see-room" onClick={() => enter(room)}><Icon name="boards" />See the room</button>
-        <button id="leave-room" className="quiet" onClick={onLeave}>Leave the room</button>
+        <button id="leave-room" onClick={onLeave}>Leave the room</button>
       </div>
     </section>
   )
@@ -55,7 +55,7 @@ function Join({ filming, names, onNames, onCamera, onClose }) {
           {filming && <Names names={names} onNames={onNames} />}
         </div>
         {wrong && <p id="room-wrong" role="alert">A code has six letters and numbers, such as ABC 234.</p>}
-        <div className="row"><button id="enter-room" className="primary"><Icon name={filming ? 'camera' : 'boards'} />{filming ? 'Open the camera' : 'Watch'}</button></div>
+        <div className="even"><button id="enter-room" className="primary"><Icon name={filming ? 'camera' : 'boards'} />{filming ? 'Open the camera' : 'Watch'}</button></div>
       </form>
     </Dialog>
   )
@@ -66,9 +66,9 @@ export default function Rooms({ disabled, names, onNames, onCamera }) {
   const [joining, setJoining] = useState(null) // viewer | camera
   return <>
     <h3 data-wide>Rooms</h3>
+    <Tile id="new-room" data-wide icon="boards" title="Open a room" text="Several boards on this screen" disabled={disabled} onClick={() => enter(openRoom())} />
     <Tile id="join-viewer" icon="screen" title="Join a room as a viewer" text="Follow the games of others" disabled={disabled} onClick={() => setJoining('viewer')} />
     <Tile id="join-camera" icon="live" title="Join a room as a camera" text="Show your board to others" disabled={disabled} onClick={() => setJoining('camera')} />
-    <Tile id="new-room" data-wide icon="boards" title="Open a room" text="Several boards on this screen" disabled={disabled} onClick={() => enter(openRoom())} />
     {joining && <Join filming={joining === 'camera'} names={names} onNames={onNames} onCamera={onCamera} onClose={() => setJoining(null)} />}
   </>
 }

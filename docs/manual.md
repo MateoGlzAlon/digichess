@@ -43,7 +43,7 @@ On Windows, without `make`, use `docker compose up -d --build --wait` and `docke
 4. If the grid is off, drag a ring to move that corner.
 5. Press **Start**.
 
-**Find the board** looks for it once more. If it is not sure, it puts the rings where the board seems to be: drag each one to a corner and press **Fit the grid**.
+**Find board** looks for it once more. If it is not sure, it puts the rings where the board seems to be: drag each one to a corner and press **Fit the grid**.
 
 To go on with a game, set up the pieces as the game left them first: that is how the app recognizes the board. If you tap the corners in such a game, the grid does not fit itself, so check it with extra care.
 
@@ -109,7 +109,7 @@ To see an earlier moment of a video without changing anything, press a move or d
 2. In a saved game, press **Play the game** (the triangle under the board) to watch it move by move.
 3. To write a note about a move, go to it and use the box under the list. Moves with a note have a dotted line. If you change an earlier move of a video, a note comes back only when its move is found again. The notes go into the PGN file, but not into links, rooms or Chess.com.
 4. Press **Save PGN** and add the names, the Elo and the result if you want.
-5. Press **Download PGN**, or **Copy** to paste it somewhere else. Any chess program can open it. **Analyze on Chess.com** opens chess.com with the moves, the names, the Elo, the date and the result, to see the mistakes with an engine. If chess.com does not show the names, press the button again.
+5. Press **Download PGN**, or **Copy** to paste it somewhere else. Any chess program can open it. **Chess.com** analyzes it there: it opens chess.com with the moves, the names, the Elo, the date and the result, to see the mistakes with an engine. If chess.com does not show the names, press the button again.
 6. **Print** makes a score sheet with the moves, the notes and the last position, on paper or as a PDF.
 
 The pieces that each side has taken are above the list.
@@ -117,15 +117,15 @@ The pieces that each side has taken are above the list.
 The browser keeps your games, until you run `make deprovision`: the app then deletes them the next time you open it. On the Home screen, the last game has three buttons:
 
 - **View game** opens it.
-- **Continue with the camera** goes on from the last position. When you press **Start**, the app shows that position. Set up the real pieces like that and press **Yes, continue**.
+- **Continue** goes on with the camera from the last position. When you press **Start**, the app shows that position. Set up the real pieces like that and press **Yes, continue**.
 - The bin deletes it.
 
 **Use the camera** and **Open a video** start a new game. With its first move, the one before goes to **Your games**, further down. There you can:
 
 - Open or delete each game, and search when there are more than six. With the name of a player, you also see how many games that player won, drew and lost.
 - Change the names, the Elo and the result with the pencil.
-- **Import PGN**, also by dropping the file on the page, or **Paste PGN**. A game that is already there is not added again.
-- **Export all** in one PGN file. Do it before you clear the data of the browser, which also deletes the games.
+- **Import** a PGN file, also by dropping the file on the page, or **Paste** its text. A game that is already there is not added again.
+- **Export** all of them in one PGN file. Do it before you clear the data of the browser, which also deletes the games.
 
 ## Share a game
 
@@ -147,7 +147,7 @@ The browser that opens the room passes the moves on to the others. **Keep that p
 2. Each person scans the QR code with the phone. It opens the public page.
 3. The button with four corners fills the screen. The code stays in sight, so more people can join.
 4. The dot of each board is green while its game goes on, amber when it is paused and grey when it is finished or not connected.
-5. To only watch, press a board. To add a board, press **Add my board**, write the names if you want and start the game as usual.
+5. To only watch, press a board. To add a board, press **Add board**, write the names if you want and start the game as usual.
 
 With the app already open, there is no need to scan: on the Home screen, press **Join a room as a viewer** or **Join a room as a camera** and write the six letters and numbers of the room.
 

@@ -46,13 +46,13 @@ function Position({ game: { moves, white, black }, ply, flipped }) {
         <div ref={board}><Board id={null} moves={moves} ply={ply} flipped={flipped} /></div>
         <div>
           <p>{ply === moves.length ? 'The board as it is now.' : `The board after ${san ? `${SIDES[chess.turn() === 'w' ? 'b' : 'w']}'s ${san}` : 'the move you are looking at'}.`} To share another moment, go to its move first.</p>
-          <div className="row">
-            <button type="button" id="download-picture" onClick={run(download)}><Icon name="download" />Picture</button>
-            {sendable && <button type="button" id="send-picture" onClick={run(file => navigator.share({ files: [file] }))}><Icon name="share" />Send</button>}
-            <CopyButton id="copy-fen" text={chess.fen()}>Copy FEN</CopyButton>
-          </div>
           {failed && <p role="alert">This browser cannot make the picture.</p>}
         </div>
+      </div>
+      <div className="even">
+        <button type="button" id="download-picture" onClick={run(download)}><Icon name="download" />Picture</button>
+        {sendable && <button type="button" id="send-picture" onClick={run(file => navigator.share({ files: [file] }))}><Icon name="share" />Send</button>}
+        <CopyButton id="copy-fen" text={chess.fen()}>Copy FEN</CopyButton>
       </div>
     </section>
   )
@@ -76,7 +76,7 @@ export default function Share({ game, ply, flipped, sharing, onDetails }) {
         <section>
           <Invite room={sharing.room} host={sharing.host} />
           <p id="share-state" role="status" data-state={sharing.state}>{{ live: 'The room sees this board', offline: 'No connection. Trying again', missing: 'The page that opened the room is closed. Trying again', blocked: 'This network does not let the two devices connect. Try with both on the same Wi-Fi', refused: 'The room is full or did not accept this board' }[sharing.state] ?? 'Connecting'}</p>
-          <div className="row">
+          <div className="even">
             <a id="open-room" className="button" href={`#room=${sharing.room}`} target="_blank" rel="noreferrer"><Icon name="boards" />See the room</a>
             <button type="button" id="stop-sharing" className="danger" onClick={sharing.stop}>Stop sharing</button>
           </div>
@@ -91,7 +91,7 @@ export default function Share({ game, ply, flipped, sharing, onDetails }) {
       <section>
         <h3>A copy</h3>
         <p>{!hash ? 'This game is too long for a link. Save its PGN instead.' : empty ? 'When the game has moves, you can send a link with all of them inside.' : 'A link with the moves so far inside. It does not change when the game goes on.'}</p>
-        <div className="row">
+        <div className="even">
           <CopyButton id="copy-game" text={link} disabled={off}>Copy link</CopyButton>
           {navigator.share && <button type="button" id="send-game" disabled={off} onClick={() => navigator.share({ title: 'Chess game', url: link }).catch(() => {})}><Icon name="share" />Send</button>}
           <button type="button" id="show-code" aria-pressed={code} disabled={off} onClick={() => setCode(!code)}><Icon name="qr" />QR code</button>

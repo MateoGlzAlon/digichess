@@ -39,11 +39,11 @@ export default function Home({ game, opening, room, names, onNames, games, note,
           <div id="saved">
             <h3>Last game</h3>
             <p>{[day, `${count} ${count === 1 ? 'move' : 'moves'}`, openingOf(game.moves), doubts && `${doubts} to check`].filter(Boolean).join(' · ')}</p>
-            <div className="row">
-              <button id="open-saved" onClick={onOpen}>View game</button>
-              <button id="resume-camera" disabled={!!opening} onClick={onResume}>Continue with the camera</button>
-              <button id="delete-saved" className="quiet bin" aria-label="Delete the last game" title="Delete" disabled={!!opening} onClick={onDelete}><Icon name="bin" /></button>
+            <div className="even">
+              <button id="open-saved" onClick={onOpen}><Icon name="eye" />View</button>
+              <button id="resume-camera" aria-label="Continue with the camera" title="Continue with the camera" disabled={!!opening} onClick={onResume}><Icon name="camera" />Continue</button>
             </div>
+            <button id="delete-saved" className="quiet bin" aria-label="Delete the last game" title="Delete" disabled={!!opening} onClick={onDelete}><Icon name="bin" /></button>
           </div>
         )}
       </div>

@@ -1,4 +1,3 @@
-import Icon from '../ui/Icon.jsx'
 import { turnCorners, validCorners } from './corners.js'
 
 export function CalibrationHelp({ corners, searching, rough, refining, cameras, cameraId, source, onCamera }) {
@@ -31,12 +30,12 @@ export function CalibrationHelp({ corners, searching, rough, refining, cameras, 
 
 export function CalibrationActions({ corners, setCorners, onClear, onFind, searching, refining, rough, onFit, onStart }) {
   return (
-    <div id="calibration-actions" className="row">
+    <div id="calibration-actions" className="even">
+      <button id="clear-corners" disabled={!corners.length} onClick={onClear}>Clear</button>
+      {corners.length < 4 ? <button id="place-corners" aria-disabled={searching === 'asked'} onClick={() => searching !== 'asked' && onFind()}>Find board</button>
+        : rough ? <button id="fit-corners" onClick={onFit}>Fit the grid</button>
+        : <button id="rotate-corners" disabled={refining} onClick={() => setCorners(turnCorners(corners, 1))}>Rotate</button>}
       <button id="start" className="primary" disabled={refining || !validCorners(corners)} onClick={onStart}>Start</button>
-      {rough && <button id="fit-corners" onClick={onFit}><Icon name="corners" />Fit the grid</button>}
-      {corners.length === 4 && !rough && <button id="rotate-corners" disabled={refining} onClick={() => setCorners(turnCorners(corners, 1))}><Icon name="rotate" />Rotate</button>}
-      {corners.length < 4 && <button id="place-corners" aria-disabled={searching === 'asked'} onClick={() => searching !== 'asked' && onFind()}><Icon name="corners" />Find the board</button>}
-      {corners.length > 0 && <button id="clear-corners" onClick={onClear}>Clear</button>}
     </div>
   )
 }

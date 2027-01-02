@@ -122,11 +122,11 @@ export default function Game({ game, sizes, turn, done, lost, view, lookingBack,
 function Doubt({ san, left, onTrust, onChange, onStop }) {
   return (
     <div id="notice" data-type="question" data-about="doubt">
-      <p>Was <b translate="no">{san}</b> played here? A move before it may also be missing.</p>
-      <div className="row">
-        <button id="trust" className="primary" onClick={onTrust}><Icon name="check" />It is right</button>
-        <button id="doubt-change" onClick={onChange}><Icon name="edit" />Change it</button>
-        <button id="doubt-stop" className="quiet" onClick={onStop}>{left > 1 ? `Later (${left} left)` : 'Later'}</button>
+      <p>Was <b translate="no">{san}</b> played here? A move before it may also be missing.{left > 1 && ` ${left} left to check.`}</p>
+      <div className="even">
+        <button id="trust" className="primary" onClick={onTrust}>It is right</button>
+        <button id="doubt-change" onClick={onChange}>Change it</button>
+        <button id="doubt-stop" onClick={onStop}>Later</button>
       </div>
     </div>
   )
@@ -136,7 +136,7 @@ function Choice({ type, text, options = [], onPlay, cancel, onCancel }) {
   return (
     <div id="notice" data-type={type}>
       <p>{text}</p>
-      <div className="row">
+      <div className={options.length ? 'even' : 'row'}>
         {options.map(san => <button key={san} data-san={san} onClick={() => onPlay(san)}>{san}</button>)}
         <button className="quiet" onClick={onCancel}>{cancel}</button>
       </div>
@@ -158,9 +158,9 @@ function PgnForm({ game, onDetails }) {
       {doubts > 0 && <p id="doubts-left" className="hint">{doubts === 1 ? '1 move is' : `${doubts} moves are`} still worth checking: look for the dot in the list.</p>}
       <form id="pgn-form" method="dialog" className="fields" onSubmit={download}>
         <Details game={game} onDetails={onDetails} />
-        <div className="row end">
+        <div className="even">
           <CopyButton id="copy-pgn" text={() => buildPgn(game)}>Copy</CopyButton>
-          {analysis && <a id="analysis" className="button" href={analysis} target="_blank" rel="noreferrer" title="Opens chess.com with this game">Analyze on Chess.com</a>}
+          {analysis && <a id="analysis" className="button" href={analysis} target="_blank" rel="noreferrer" aria-label="Analyze on Chess.com" title="Analyze on Chess.com: opens it with this game">Chess.com</a>}
           <button type="button" id="print" title="A sheet with the moves, for paper or a PDF" onClick={() => print()}><Icon name="print" />Print</button>
           <button id="download" className="primary"><Icon name="download" />Download PGN</button>
         </div>

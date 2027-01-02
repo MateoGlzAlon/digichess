@@ -54,17 +54,17 @@ export default function Games({ games, note, openingOf, onOpen, onEdit, onDelete
     <section id="games" aria-labelledby="games-title">
       <div className="games-head">
         <h3 id="games-title">Your games</h3>
-        <div className="row">
+        <div className="even">
           <span className="file">
-            <input type="file" id="pgn-file" accept=".pgn,application/x-chess-pgn" onChange={e => {
+            <input type="file" id="pgn-file" aria-label="Import PGN" accept=".pgn,application/x-chess-pgn" onChange={e => {
               const [file] = e.target.files
               if (file) onImport(file)
               e.target.value = ''
             }} />
-            <label htmlFor="pgn-file"><Icon name="plus" />Import PGN</label>
+            <label htmlFor="pgn-file"><Icon name="plus" />Import</label>
           </span>
-          <button id="paste-pgn" onClick={() => setPasting(true)}><Icon name="paste" />Paste PGN</button>
-          {games.length > 0 && <button id="export-games" onClick={onExport}><Icon name="download" />Export all</button>}
+          <button id="paste-pgn" aria-label="Paste PGN" onClick={() => setPasting(true)}><Icon name="paste" />Paste</button>
+          {games.length > 0 && <button id="export-games" aria-label="Export all the games" onClick={onExport}><Icon name="download" />Export</button>}
         </div>
       </div>
       {note && <p id="note" role="status">{note}</p>}
@@ -82,7 +82,7 @@ export default function Games({ games, note, openingOf, onOpen, onEdit, onDelete
             onEdit(id, { white, black, whiteElo, blackElo, result })
           }}>
             <Details game={editing} onDetails={details => setEditing({ ...editing, ...details })} />
-            <div className="row end"><button id="save-details" className="primary">Save</button></div>
+            <div className="even"><button id="save-details" className="primary">Save</button></div>
           </form>
         </Dialog>
       )}
@@ -91,7 +91,7 @@ export default function Games({ games, note, openingOf, onOpen, onEdit, onDelete
           <form method="dialog" onSubmit={e => onImport(null, new FormData(e.currentTarget).get('pgn'))}>
             <textarea id="pgn-text" name="pgn" aria-label="PGN" placeholder="1. e4 e5 2. Nf3 Nc6" rows="8" required spellCheck="false" autoFocus
               onInvalid={e => e.target.setCustomValidity('Paste a PGN first')} onInput={e => e.target.setCustomValidity('')} />
-            <div className="row end"><button id="import-text" className="primary">Import</button></div>
+            <div className="even"><button id="import-text" className="primary">Import</button></div>
           </form>
         </Dialog>
       )}
