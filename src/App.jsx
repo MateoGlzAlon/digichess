@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { CalibrationActions, CalibrationHelp } from './corners/Calibration.jsx'
 import { cornersFromUrl, orderCorners, turnCorners, validCorners } from './corners/corners.js'
 import Overlay from './corners/Overlay.jsx'
@@ -38,7 +39,7 @@ export default function App() {
   const [refining, setRefining] = useState(false)
   const proposed = useRef(null) // the last corners that the app found by itself
   const notes = useRef([]) // { san, note } of each move, for when a video is analyzed again
-  const [searching, setSearching] = useState(false) // the app is looking for the board in the picture
+  const [searching, setSearching] = useState(false) // the app is looking for the board in the picture; 'asked': with the button
   const [rough, setRough] = useState(false) // the app placed the corners: they still have to be dragged and fitted
   const [opening, setOpening] = useState(null) // camera | file | example, while it opens
   const [resume, setResume] = useState(false) // go on with the current game instead of a new one; 'saved': its position is still to be confirmed
@@ -169,7 +170,7 @@ export default function App() {
     if (fromUrl) start(kind, initial, goOn)
     else {
       setScreen('calibrate')
-      if (!initial?.length && !(goOn && game.moves.length)) findBoard()
+      if (kind === 'camera' || !initial?.length) findBoard({ moves: kind === 'camera' && goOn ? game.moves : [] })
     }
   }
 
@@ -234,21 +235,37 @@ export default function App() {
     if (Array.isArray(value) && value.length < 4) setRough(false)
   }
 
-  // Until the person marks a corner. The corners it finds are only a proposal, like those that are marked.
-  // not: corners that were found and are wrong.
-  async function findBoard(not) {
+  // Until the person moves a corner or starts. The corners it finds are only a proposal, like those that are marked.
+  // not: corners that were found and are wrong. asked: with the button, so it always ends with four corners to drag.
+  async function findBoard({ not, asked, moves = source === 'camera' && resume ? game.moves : [] } = {}) {
+    fitting.current?.abort()
     const { signal } = fitting.current = new AbortController()
-    setSearching(true)
-    let found = null
-    try { found = proposed.current = await find(video.current, signal, not) } catch (e) { if (!signal.aborted) console.error(e) }
-    if (!signal.aborted) changeCorners(found ?? [])
+    setSearching(asked ? 'asked' : true)
+    let seen = false, guess = null
+    const onFound = found => {
+      seen = true
+      proposed.current = found
+      setCorners(found)
+      setSearching(false)
+    }
+    const position = chessAt(moves).board().flat().map(p => p?.color ?? '.').join('')
+    try { guess = await find(video.current, { signal, position, not, onFound, tries: asked ? 3 : undefined }) } catch (e) { if (!signal.aborted) console.error(e) }
+    if (signal.aborted) return
+    flushSync(() => {
+      setSearching(false)
+      if (!asked || seen) return
+      const [w, h] = size, r = Math.min(w, h) * 0.35
+      setCorners(guess ?? [[-r, -r], [r, -r], [r, r], [-r, r]].map(([x, y]) => [w / 2 + x, h / 2 + y]))
+      setRough(true)
+    })
+    if (asked && !seen) document.querySelector('.corner')?.focus()
   }
 
   // A camera may have moved since the board was found, so it is looked for again.
   function clearCorners() {
     const old = proposed.current
     changeCorners([])
-    if (source === 'camera' && canFit()) findBoard(old)
+    if (source === 'camera') findBoard({ not: old })
   }
 
   // Only the initial position can be fitted: the first frame of a video, or the camera before the first move.
@@ -293,6 +310,7 @@ export default function App() {
   // Analyzes from second `from`, when the real board already shows the moves of `base`.
   function run(kind, base, from = 0) {
     stopTask()
+    fitting.current?.abort() // the corners stay as they are now
     if (base.id !== game.id) notes.current = []
     else game.moves.forEach(({ san, note }, i) => { if (note !== undefined) notes.current[i] = { san, note } })
     // A new analysis starts where the board was at that moment
@@ -383,9 +401,10 @@ export default function App() {
     if (source !== 'camera' || opening || !videoWidth || (videoWidth === size[0] && videoHeight === size[1])) return
     setSize([videoWidth, videoHeight])
     changeCorners([])
-    if (screen === 'calibrate' && canFit()) return findBoard()
+    if (screen === 'calibrate') return findBoard()
     calibrate()
-    setError('The picture rotated. Mark the corners again; your game is still saved.')
+    findBoard()
+    setError('The picture rotated. Check the corners again; your game is still saved.')
   }
   useEffect(() => { if (!opening && video.current) onVideoResize() }, [opening]) // it can have changed while it opened
 
@@ -631,7 +650,7 @@ export default function App() {
               {screen === 'game' && source && <Grip of="stage" name="video" sizes={sizes} />}
             </div>
             {screen === 'calibrate' && (
-              <CalibrationActions size={size} corners={corners} setCorners={changeCorners} onClear={clearCorners} refining={refining} rough={rough} setRough={setRough} onFit={() => completeCorners(corners)} onStart={askToStart} />
+              <CalibrationActions corners={corners} setCorners={changeCorners} onClear={clearCorners} onFind={() => findBoard({ asked: true })} searching={searching} refining={refining} rough={rough} onFit={() => completeCorners(corners)} onStart={askToStart} />
             )}
             {screen === 'game' && source && (
               <div id="controls">

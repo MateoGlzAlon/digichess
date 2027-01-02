@@ -143,8 +143,8 @@ function findEdge(image, at, [u, v, du, dv, sign], reach) {
   return { x, y, nx, ny, square, step: top, offset: (k + (bend < 0 ? clamp((a - b) / (2 * bend), -0.5, 0.5) : 0)) * 0.5 }
 }
 
-function snap(image, corners, contrast) {
-  for (const [edges, reach] of [[MIDDLE, 0.35], [MIDDLE, 0.25], [MIDDLE, 0.15], [MIDDLE, 0.1], [EDGES, 0.08], [EDGES, 0.06], [EDGES, 0.05]]) {
+function snap(image, corners, contrast, clear = MIDDLE) {
+  for (const [edges, reach] of [[clear, 0.35], [clear, 0.25], [clear, 0.15], [clear, 0.1], [EDGES, 0.08], [EDGES, 0.06], [EDGES, 0.05]]) {
     const at = boardProjection(corners)
     const nudged = Array.from({ length: 8 }, (_, i) => {
       const c = corners.map(p => [...p])
@@ -171,6 +171,30 @@ function snap(image, corners, contrast) {
     if (!validCorners(corners)) return corners
   }
   return corners
+}
+
+// The corners of a grid that is almost right, moved onto the lines between the squares, or null. empty: which squares have no piece.
+export function fitGrid(image, corners, empty) {
+  const at = boardProjection(corners), shades = [[], []]
+  for (let s = 0; s < 64; s++) if (empty[s]) for (const [du, dv] of SPOTS) {
+    const value = image(...at((s % 8 + du) / 8, ((s >> 3) + dv) / 8))
+    if (value >= 0) shades[isDark(s % 8, s >> 3) ? 1 : 0].push(value)
+  }
+  if (Math.min(shades[0].length, shades[1].length) < 20) return null
+  const [light, dark] = shades.map(list => list.sort((a, b) => a - b)[list.length >> 1]), contrast = Math.abs(light - dark)
+  if (contrast < 6) return null
+  const clear = EDGES.filter(([u, v, du, dv]) => empty[Math.floor(v) * 8 + Math.floor(u)] && empty[Math.floor(v - dv) * 8 + Math.floor(u - du)])
+  // A board laid with a light square at a1: seen a quarter turn off, its squares are where they should
+  if (light > dark) return near(snap(image, corners, contrast, clear))
+  const turned = new Set(clear.map(([u, v]) => `${v} ${8 - u}`)) // (u, v) goes to (v, 8 - u) when the corners start at h8
+  const fit = near(snap(image, rotate(corners, 1), contrast, EDGES.filter(([u, v]) => turned.has(`${u} ${v}`))))
+  return fit && rotate(fit, 3)
+
+  function near(fit) {
+    const size = Math.hypot(corners[0][0] - corners[2][0], corners[0][1] - corners[2][1]) / 8
+    const moved = Math.min(...[0, 1, 2, 3].map(k => Math.max(...fit.map((p, i) => Math.hypot(p[0] - corners[(i + k) % 4][0], p[1] - corners[(i + k) % 4][1])))))
+    return validCorners(fit) && moved < size ? fit : null
+  }
 }
 
 function solve(A) {

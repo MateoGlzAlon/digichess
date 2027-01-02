@@ -1,10 +1,11 @@
-import { flushSync } from 'react-dom'
 import Icon from '../ui/Icon.jsx'
 import { turnCorners, validCorners } from './corners.js'
 
 export function CalibrationHelp({ corners, searching, rough, refining, cameras, cameraId, source, onCamera }) {
   const n = corners.length
-  const [title, text] = searching && !n ? ['Looking for the board…', 'You can also tap its four corners yourself.']
+  const [title, text] = searching === 'asked' ? ['Looking for the board…', 'One moment. Keep the whole board in the picture.']
+    : searching && !n ? ['Looking for the board…', 'You can also tap its four corners yourself.']
+    : searching && n === 4 ? ['Looking for the board…', 'If the grid already matches the squares, press Start.']
     : n < 4 ? ['Tap the four corners of the board', 'In any order, where the squares end. The wooden edge does not count.']
     : refining ? ['Fitting the grid…', 'One moment']
     : rough ? ['Drag each ring to a corner', 'Take them to where the squares end. Then press Fit the grid.']
@@ -28,21 +29,13 @@ export function CalibrationHelp({ corners, searching, rough, refining, cameras, 
   )
 }
 
-export function CalibrationActions({ size: [w, h], corners, setCorners, onClear, refining, rough, setRough, onFit, onStart }) {
-  const placeAll = () => {
-    const r = Math.min(w, h) * 0.35
-    flushSync(() => {
-      setCorners([[-r, -r], [r, -r], [r, r], [-r, r]].map(([x, y]) => [w / 2 + x, h / 2 + y]))
-      setRough(true)
-    })
-    document.querySelector('.corner').focus()
-  }
+export function CalibrationActions({ corners, setCorners, onClear, onFind, searching, refining, rough, onFit, onStart }) {
   return (
     <div id="calibration-actions" className="row">
       <button id="start" className="primary" disabled={refining || !validCorners(corners)} onClick={onStart}>Start</button>
       {rough && <button id="fit-corners" onClick={onFit}><Icon name="corners" />Fit the grid</button>}
       {corners.length === 4 && !rough && <button id="rotate-corners" disabled={refining} onClick={() => setCorners(turnCorners(corners, 1))}><Icon name="rotate" />Rotate</button>}
-      {corners.length < 4 && <button id="place-corners" onClick={placeAll}>Place them for me</button>}
+      {corners.length < 4 && <button id="place-corners" aria-disabled={searching === 'asked'} onClick={() => searching !== 'asked' && onFind()}><Icon name="corners" />Find the board</button>}
       {corners.length > 0 && <button id="clear-corners" onClick={onClear}>Clear</button>}
     </div>
   )

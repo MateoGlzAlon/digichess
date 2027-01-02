@@ -52,6 +52,16 @@ function layOutAgain(video, stream) {
   }
 }
 
+// The phone names its cameras in its own language, and the app is in English.
+// shortcut: only from Spanish, add other languages when someone needs them
+const WORDS = [[/frontal|delantera/i, 'front'], [/trasera|posterior/i, 'back'], [/FaceTime HD/i, 'FaceTime HD'], [/iPhone/i, 'iPhone'], [/escritorio/i, 'desk view'],
+  [/triple/i, 'triple'], [/dual|doble/i, 'dual'], [/ultra/i, 'ultra wide'], [/(?<!ultra )gran angular/i, 'wide'], [/tele/i, 'telephoto']]
+export function cameraName(label, i) {
+  if (label && !/c[áa]mara/i.test(label.normalize())) return label
+  const words = WORDS.filter(([word]) => word.test(label)).map(([, name]) => name).join(' ')
+  return words ? `${words[0].toUpperCase()}${words.slice(1)} camera` : `Camera ${i + 1}`
+}
+
 export async function openCamera(video, deviceId, signal, onEnded) {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: false,
@@ -69,7 +79,7 @@ export async function openCamera(video, deviceId, signal, onEnded) {
   const cameras = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput')
   return {
     cameraId: track.getSettings().deviceId,
-    cameras: cameras.map((c, i) => ({ id: c.deviceId, label: c.label || `Camera ${i + 1}` })),
+    cameras: cameras.map((c, i) => ({ id: c.deviceId, label: cameraName(c.label, i) })),
   }
 }
 
@@ -131,10 +141,11 @@ export function refine(video, corners, signal) {
   })
 }
 
-// Looks for a board in the initial position. Resolves to its four corners, or null if it is not clearly seen.
-// In a video it also tries a little later, because hands can cover the board at the start; a camera has half a minute.
-// not: corners that were already found and were not right.
-export async function find(video, signal, not) {
+// Looks for the board, and calls onFound(corners) when it sees it clearly. Resolves when it stops looking: to the best guess, or null.
+// In a video it also looks a little later, because hands can cover the board at the start. A camera can still move,
+// so it goes on until `signal`, and gives up after `tries` pictures in a row without the board.
+// position: as in findCorners. not: corners that were already found and were not right.
+export async function find(video, { signal, position, not, tries = 30, onFound }) {
   const { width, height, toVideo, grab, ready } = frameReader(video), { src } = video
   const worker = new Worker(new URL('../corners/refine-worker.js', import.meta.url), { type: 'module' })
   const stopped = new Promise((_, reject) => {
@@ -143,23 +154,35 @@ export async function find(video, signal, not) {
   })
   const look = async () => {
     const rgba = grab()
-    worker.postMessage({ rgba, width, height, corners: null }, [rgba])
-    return (await new Promise(resolve => { worker.onmessage = e => resolve(e.data) }))?.corners.map(toVideo)
+    worker.postMessage({ rgba, width, height, position }, [rgba])
+    const found = await new Promise(resolve => { worker.onmessage = e => resolve(e.data) })
+    return found && { ...found, corners: found.corners.map(toVideo) }
   }
-  const near = (a, b) => !!a && !!b && a.every((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1]) < video.videoWidth * 0.01)
-  const search = async () => {
-    let before = null // a camera can still be moving: two pictures have to agree
-    for (const t of video.srcObject ? Array(30).keys() : [0, 1, 3].filter(t => t < video.duration)) {
-      if (video.srcObject) { if (t) await sleep(1000) } else if (t) { await seek(video, t); await ready() }
-      if (signal.aborted) return null
-      const corners = document.hidden ? null : await look()
-      if (corners && (!video.srcObject || near(before, corners) && !near(not, corners))) return corners
-      before = corners
+  const near = (a, b) => !!b && a.every((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1]) < video.videoWidth * 0.01)
+  let best = null
+  const watchCamera = async () => {
+    for (let left = tries, last; left > 0; left--) {
+      const found = document.hidden ? null : await look()
+      if (signal.aborted) return
+      if (found?.sure && !near(found.corners, not)) {
+        left = tries
+        if (!near(found.corners, last)) onFound(last = found.corners)
+      } else if (found && !(best?.score >= found.score)) best = found
+      await sleep(last ? 1000 : 300)
     }
-    return null
+  }
+  const searchFile = async () => {
+    for (const t of [0, 1, 3].filter(t => !t || t < video.duration)) {
+      if (Math.abs(video.currentTime - t) > 0.1) { await seek(video, t); await ready() }
+      const found = await look()
+      if (signal.aborted) return
+      if (found?.sure) return onFound(found.corners)
+      if (found && !(best?.score >= found.score)) best = found
+    }
   }
   try {
-    return await Promise.race([search(), stopped])
+    await Promise.race([video.srcObject ? watchCamera() : searchFile(), stopped])
+    return best?.corners ?? null
   } finally {
     worker.terminate()
     if (src && video.src === src && video.currentTime > 0.1) await seek(video, 0)

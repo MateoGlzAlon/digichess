@@ -34,20 +34,23 @@ execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=64
 const whole = readFileSync(damaged)
 writeFileSync(damaged, whole.subarray(0, whole.length * 0.4))
 
-// A still board in the initial position, with grey round pieces, filmed after turning it 0, 90, 180 and 270 degrees.
-const boards = [0, 1, 2, 3].map(turns => {
+// A still board with grey round pieces: what is on each square, from a8 to h1, and how many quarter turns it was given.
+function filmBoard(position, turns = 0) {
   const at = boardProjection(turnCorners(CORNERS, turns)), px = Buffer.alloc(640 * 480, 110), n = 1600
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const u = i / n * 8, v = j / n * 8, row = Math.floor(v)
-    const piece = (row < 2 || row > 5) && Math.hypot(u % 1 - 0.5, v % 1 - 0.5) < 0.33
+    const piece = Math.hypot(u % 1 - 0.5, v % 1 - 0.5) < 0.33 && position[row * 8 + Math.floor(u)]
     const [x, y] = at(u / 8, v / 8).map(Math.floor)
-    px[y * 640 + x] = piece ? (row < 2 ? 35 : 215) : (Math.floor(u) + row) % 2 ? 80 : 190
+    px[y * 640 + x] = piece === 'b' ? 35 : piece === 'w' ? 215 : (Math.floor(u) + row) % 2 ? 80 : 190
   }
-  const picture = join(out, `board-${turns}.pgm`), video = join(out, `board-${turns}.webm`)
+  const picture = join(out, `board-${films}.pgm`), video = join(out, `board-${films++}.webm`)
   writeFileSync(picture, Buffer.concat([Buffer.from('P5 640 480 255\n'), px]))
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-loop', '1', '-framerate', '10', '-t', '1', '-i', picture, '-c:v', 'libvpx', '-b:v', '4M', '-pix_fmt', 'yuv420p', video])
   return video
-})
+}
+let films = 0
+const after = moves => { const c = new Chess(); moves.split(' ').forEach(m => c.move(m)); return c.board().flat().map(p => p?.color ?? '.').join('') }
+const boards = [0, 1, 2, 3].map(turns => filmBoard('b'.repeat(16) + '.'.repeat(32) + 'w'.repeat(16), turns))
 
 const server = await createServer({ mode: 'fake', logLevel: 'error', server: { port: 0 } })
 await server.listen()
@@ -274,25 +277,12 @@ async function fitCorners() {
   await page.click('#clear-corners')
   assert.equal(await page.locator('.corner').count(), 0)
 
-  // corners placed by the app are only a start: they are fitted when the player asks
+  // the button finds the board too
   await page.click('#go-home')
   await page.setInputFiles('#video-file', boards[1])
   await page.click('#clear-corners')
   await page.click('#place-corners')
-  await page.locator('h2', { hasText: 'Drag each ring to a corner' }).waitFor()
-  assert.ok(await page.locator('#start').isEnabled())
-  assert.equal(await page.locator('#rotate-corners').count(), 0)
-  for (let i = 0; i < 4; i++) {
-    await page.mouse.move(...await onPicture(page, (await marks(page))[i]))
-    await page.mouse.down()
-    await page.mouse.move(...await onPicture(page, rough[i]), { steps: 5 })
-    await page.mouse.up()
-  }
-  assert.ok(off(await marks(page), rough) < 3, 'the corners stay where they are dropped')
-  await page.click('#fit-corners')
-  await page.locator('#rotate-corners:enabled').waitFor()
-  assert.equal(await page.locator('#fit-corners').count(), 0)
-  assert.ok(off(await marks(page), turnCorners(CORNERS, 1)) < 3, 'Fit the grid snaps and turns the corners')
+  await areAt(page, turnCorners(CORNERS, 1))
   await page.context().close()
 }
 
@@ -896,30 +886,79 @@ async function undoLate() {
   await page.context().close()
 }
 
-// The camera is moved after the board was found: Clear looks for it again.
+// The camera of this page films a board. `moved` and `shaking` move it, in pixels; `gone` takes the board away.
+const filmWithCamera = (page, board) => page.evaluate(async bytes => {
+  const film = Object.assign(document.createElement('video'), { muted: true, src: URL.createObjectURL(new Blob([Uint8Array.from(atob(bytes), c => c.charCodeAt(0))])) })
+  await new Promise((resolve, reject) => { film.onended = resolve; film.onerror = reject; film.play() })
+  const picture = await createImageBitmap(film)
+  const canvas = Object.assign(document.createElement('canvas'), { width: 640, height: 480 }), ctx = canvas.getContext('2d')
+  Object.assign(globalThis, { moved: 0, shaking: 0, gone: false })
+  setInterval(() => {
+    const { moved, shaking, gone } = globalThis, shake = () => (Math.random() - 0.5) * 2 * shaking
+    ctx.fillStyle = '#6e6e6e'; ctx.fillRect(0, 0, 640, 480)
+    if (!gone) ctx.drawImage(picture, moved + shake(), moved + shake(), 640 - 2 * moved, 480 - 2 * moved)
+  }, 50)
+  navigator.mediaDevices.getUserMedia = async () => canvas.captureStream(20)
+}, readFileSync(board).toString('base64'))
+
+const areAt = (page, wanted, least = 4) => page.waitForFunction(([wanted, least]) => {
+  const now = [...document.querySelectorAll('.corner')].map(c => c.getAttribute('transform').match(/-?[\d.]+/g).map(Number))
+  return now.length === 4 && now.every(([x, y], i) => Math.hypot(x - wanted[i][0], y - wanted[i][1]) < least)
+}, [wanted, least])
+
+// The grid goes with the camera until the person starts, also if a hand holds it.
 async function cameraMoved() {
   const page = await open({ width: 390, height: 844 })
-  await page.evaluate(async bytes => {
-    const film = Object.assign(document.createElement('video'), { muted: true, src: URL.createObjectURL(new Blob([Uint8Array.from(atob(bytes), c => c.charCodeAt(0))])) })
-    await new Promise((resolve, reject) => { film.onended = resolve; film.onerror = reject; film.play() })
-    const board = await createImageBitmap(film)
-    const canvas = Object.assign(document.createElement('canvas'), { width: 640, height: 480 }), ctx = canvas.getContext('2d')
-    globalThis.moved = 0
-    setInterval(() => { ctx.fillStyle = '#6e6e6e'; ctx.fillRect(0, 0, 640, 480); ctx.drawImage(board, globalThis.moved, globalThis.moved, 640 - 2 * globalThis.moved, 480 - 2 * globalThis.moved) }, 50)
-    navigator.mediaDevices.getUserMedia = async () => canvas.captureStream(20)
-  }, readFileSync(boards[0]).toString('base64'))
+  await filmWithCamera(page, boards[0])
+  await page.evaluate(() => { globalThis.shaking = 15 })
   await page.click('#use-camera')
-  await page.locator('#start:enabled').waitFor()
-  assert.ok(off(await marks(page), CORNERS) < 4, JSON.stringify(await marks(page)))
-  await page.evaluate(() => { globalThis.moved = 40 })
-  await page.click('#clear-corners')
-  await page.locator('#start:enabled').waitFor()
+  await areAt(page, CORNERS, 30)
+  await page.evaluate(() => { globalThis.shaking = 0; globalThis.moved = 40 })
   const wanted = CORNERS.map(([x, y]) => [40 + x * 560 / 640, 40 + y * 400 / 480])
-  assert.ok(off(await marks(page), wanted) < 4, JSON.stringify(await marks(page)))
+  await areAt(page, wanted)
   // The same corners are not proposed again: the person said they were wrong
   await page.click('#clear-corners')
   await page.waitForTimeout(3500)
   assert.equal(await page.locator('.corner').count(), 0)
+  // But the button always gives an answer, and a corner that is moved by hand stays
+  await page.click('#place-corners')
+  await areAt(page, wanted)
+  await page.locator('.corner').first().focus()
+  await page.keyboard.press('Shift+ArrowRight')
+  const mine = await marks(page)
+  await page.waitForTimeout(2500)
+  assert.deepEqual(await marks(page), mine)
+  // Without a board it leaves four rings to drag
+  await page.evaluate(() => { globalThis.gone = true })
+  await page.click('#clear-corners')
+  await page.click('#place-corners')
+  await page.locator('h2', { hasText: 'Drag each ring to a corner' }).waitFor()
+  // They are only a start, and are fitted when the player asks
+  await page.evaluate(() => { globalThis.gone = false; globalThis.moved = 0 })
+  const rough = CORNERS.map(([x, y], i) => [x + [9, -8, 7, -9][i], y + [8, 9, -8, -7][i]])
+  assert.ok(await page.locator('#start').isEnabled())
+  assert.equal(await page.locator('#rotate-corners').count(), 0)
+  for (let i = 0; i < 4; i++) {
+    await page.mouse.move(...await onPicture(page, (await marks(page))[i]))
+    await page.mouse.down()
+    await page.mouse.move(...await onPicture(page, rough[i]), { steps: 5 })
+    await page.mouse.up()
+  }
+  assert.ok(off(await marks(page), rough) < 3, 'the corners stay where they are dropped')
+  await page.click('#fit-corners')
+  await page.locator('#rotate-corners:enabled').waitFor()
+  assert.equal(await page.locator('#fit-corners').count(), 0)
+  assert.ok(off(await marks(page), CORNERS) < 3, 'Fit the grid snaps and turns the corners')
+  await page.context().close()
+}
+
+// A game that goes on: the board is found with the pieces where the game left them.
+async function resumedBoard() {
+  const page = await open({ width: 390, height: 844 })
+  await seed(page, 'e4 e5 Nf3 Nc6 Bb5 a6')
+  await filmWithCamera(page, filmBoard(after('e4 e5 Nf3 Nc6 Bb5 a6'), 2))
+  await page.click('#resume-camera')
+  await areAt(page, turnCorners(CORNERS, 2))
   await page.context().close()
 }
 
@@ -1402,13 +1441,13 @@ try {
     ['wholeGame', 'phone', { width: 390, height: 844 }], ['wholeGame', 'desktop', { width: 1440, height: 900 }],
     ['fingerMove', { width: 390, height: 844 }], ['fingerMove', { width: 844, height: 390 }],
     ...['cornersFromUrl', 'touchDrag', 'fitCorners', 'badFiles', 'busyCamera', 'doubleClick', 'keyboardFocus', 'earlierGames', 'boardAndKeys', 'lookBack', 'rightClick',
-      'undoLate', 'changeLast', 'missedMoves', 'hiddenBoard', 'camerasChange', 'tallPicture', 'addingWaits', 'cameraWaits', 'frozenVideo', 'fastVideo', 'slowVideo', 'slowBrowser', 'backButton', 'doubts', 'sounds', 'notes', 'sharePosition', 'pasteGames', 'printed', 'cameraMoved'].map(name => [name]),
+      'undoLate', 'changeLast', 'missedMoves', 'hiddenBoard', 'camerasChange', 'tallPicture', 'addingWaits', 'cameraWaits', 'frozenVideo', 'fastVideo', 'slowVideo', 'slowBrowser', 'backButton', 'doubts', 'sounds', 'notes', 'sharePosition', 'pasteGames', 'printed', 'cameraMoved', 'resumedBoard'].map(name => [name]),
     ...[[320, '100%'], [320, '200%'], [390, '200%']].map(size => ['narrow', size]),
     ...sizes.map(([width, height]) => ['layout', { width, height }]),
     ...[[390, 844], [820, 1180], [1024, 768], [1440, 900], [1920, 1080]].map(([width, height]) => ['resizing', { width, height }]),
   ].filter(([name]) => !process.env.ONLY || process.env.ONLY.split(',').includes(name))
   const all = { wholeGame, fingerMove, cornersFromUrl, touchDrag, fitCorners, badFiles, busyCamera, doubleClick, keyboardFocus, earlierGames, boardAndKeys, lookBack, rightClick,
-    undoLate, changeLast, missedMoves, hiddenBoard, camerasChange, tallPicture, addingWaits, cameraWaits, frozenVideo, fastVideo, slowVideo, slowBrowser, backButton, doubts, sounds, notes, sharePosition, pasteGames, printed, cameraMoved, narrow, layout, resizing }
+    undoLate, changeLast, missedMoves, hiddenBoard, camerasChange, tallPicture, addingWaits, cameraWaits, frozenVideo, fastVideo, slowVideo, slowBrowser, backButton, doubts, sounds, notes, sharePosition, pasteGames, printed, cameraMoved, resumedBoard, narrow, layout, resizing }
   // A few pages at once: with all of them the computer gets hot, and the videos stutter.
   await Promise.all(Array.from({ length: 8 }, async () => {
     for (let scene; (scene = scenes.shift());) {

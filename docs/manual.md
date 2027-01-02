@@ -37,15 +37,15 @@ On Windows, without `make`, use `docker compose up -d --build --wait` and `docke
 
 ## Mark the corners
 
-1. With the pieces in the initial position, the app looks for the board and puts the grid on it. Check that it lines up with the 64 squares.
-2. If it finds nothing or something else, press **Clear** and tap the four corners of the 64 squares, in any order. The wooden edge does not count. Close is enough, because the grid fits itself. You can tap them while it is still looking. With the camera, **Clear** also makes it look again, for when you have moved the phone.
+1. The app looks for the board and puts the grid on it. With the camera, the grid follows the board until you press **Start** or move a corner. Check that it lines up with the 64 squares.
+2. If it finds nothing or something else, press **Clear** and tap the four corners of the 64 squares, in any order. The wooden edge does not count. Close is enough, because the grid fits itself. You can tap them while it is still looking.
 3. White must be on ranks 1 and 2. If it is not, press **Rotate** until it is.
 4. If the grid is off, drag a ring to move that corner.
 5. Press **Start**.
 
-If you cannot tap the corners, press **Place them for me**, drag each ring to a corner and press **Fit the grid**.
+**Find the board** looks for it once more. If it is not sure, it puts the rings where the board seems to be: drag each one to a corner and press **Fit the grid**.
 
-If the game already has moves, the app does not look for the board and the grid does not fit itself. Check it with extra care.
+To go on with a game, set up the pieces as the game left them first: that is how the app recognizes the board. If you tap the corners in such a game, the grid does not fit itself, so check it with extra care.
 
 ## Play
 
