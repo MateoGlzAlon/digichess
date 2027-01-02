@@ -533,9 +533,9 @@ li:has(> .finish) .card > span:nth-last-child(-n+2) { padding-right: 84px; }
 #boards[data-fit] .finish { bottom: 9px; min-height: 28px; padding: 0 8px; font-size: .875rem; }
 #boards[data-fit] li:has(> .finish) .card > span:nth-last-child(2) { padding-right: 0; }
 #boards[data-fit] li:has(> .finish) .card-state { padding-right: 64px; }
-#finished { padding-top: 16px; }
-#finished h3 { margin: 0 0 8px; }
-#finished ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+#finished { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; padding-top: 16px; }
+#finished h3 { margin: 0; }
+#finished ul { flex: 1 1 20rem; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
 #finished button { justify-content: space-between; gap: 8px; width: 100%; padding-inline: 12px; }
 #finished span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #finished strong { flex: none; font-weight: 500; }

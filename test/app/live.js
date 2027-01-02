@@ -320,14 +320,16 @@ try {
     await many.getByRole('button', { name: `Finish White – Player ${n}`, exact: true }).click()
     await many.click(`[data-result="${result}"]`)
   }
+  const fits = () => many.waitForFunction(() => document.querySelector('#boards[data-fit]') && document.documentElement.scrollHeight <= innerHeight)
   await finish(3, '0-1')
+  await fits()
   await shot(many, 'finished-one')
   await many.getByRole('button', { name: 'Follow White – Player 8', exact: true }).click()
   await many.click('#finish-one')
   await many.waitForTimeout(300) // the window appears little by little
   await shot(many, 'finish-laptop')
   await many.click('[data-result="1/2-1/2"]')
-  for (const n of [1, 2, 5, 9]) await finish(n, '1-0')
+  for (const n of [1, 2, 5, 9]) { await finish(n, '1-0'); await fits() }
   await cards(many, 6)
   await cards(fans, 6)
   await fans.getByRole('button', { name: 'White – Player 3, Black wins' }).click()
