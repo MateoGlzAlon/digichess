@@ -89,7 +89,8 @@ export default function Games({ games, note, openingOf, onOpen, onEdit, onDelete
       {pasting && (
         <Dialog closable title="Paste a PGN" onClose={() => setPasting(false)}>
           <form method="dialog" onSubmit={e => onImport(null, new FormData(e.currentTarget).get('pgn'))}>
-            <textarea id="pgn-text" name="pgn" aria-label="PGN" placeholder="1. e4 e5 2. Nf3 Nc6" rows="8" required spellCheck="false" autoFocus />
+            <textarea id="pgn-text" name="pgn" aria-label="PGN" placeholder="1. e4 e5 2. Nf3 Nc6" rows="8" required spellCheck="false" autoFocus
+              onInvalid={e => e.target.setCustomValidity('Paste a PGN first')} onInput={e => e.target.setCustomValidity('')} />
             <div className="row end"><button id="import-text" className="primary">Import</button></div>
           </form>
         </Dialog>
