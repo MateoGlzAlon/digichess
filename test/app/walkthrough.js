@@ -76,10 +76,14 @@ const sans = page => page.locator('#moves button').evaluateAll(bs => bs.map(b =>
 const waitMoves = (page, list) => page.waitForFunction(list =>
   [...document.querySelectorAll('#moves button')].map(b => b.dataset.san).join() === list.join(), list)
 // The page cuts what does not fit, so that it never scrolls sideways: here it has to be seen.
-// The buttons of a group have the same size. #download has a row of its own.
-const evenButtons = async (page, what) => assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.even')]
-  .map(group => [...group.children].filter(b => b.id !== 'download').map(b => `${Math.round(b.offsetWidth)}x${Math.round(b.offsetHeight)}`)).filter(sizes => new Set(sizes).size > 1)), [], what)
-const noOverflow = async (page, what = '') => await evenButtons(page, what) ?? assert.equal(await page.evaluate(() => {
+// The buttons of a group are in one row or one column, and have the same size. #download has a row of its own. Very big letters (whole: false) can need more rows.
+const evenButtons = async (page, what, whole = true) => assert.deepEqual(await page.evaluate(whole => [...document.querySelectorAll('.even')].flatMap(group => {
+  const boxes = [...group.children].filter(b => b.id !== 'download').map(b => b.getBoundingClientRect())
+  const kinds = of => new Set(boxes.map(of)).size
+  const fine = kinds(b => `${Math.round(b.width)}x${Math.round(b.height)}`) < 2 && (!whole || kinds(b => Math.round(b.top)) < 2 || kinds(b => Math.round(b.left)) < 2)
+  return fine ? [] : [`${group.textContent}: ${boxes.map(b => [b.left, b.top, b.width, b.height].map(Math.round))}`]
+}), whole), [], what)
+const noOverflow = async (page, what = '', whole = true) => await evenButtons(page, what, whole) ?? assert.equal(await page.evaluate(() => {
   document.querySelector('.app').style.overflow = 'visible'
   const list = document.querySelector('#moves')
   return Math.max(document.documentElement.scrollWidth - innerWidth, list ? list.scrollWidth - list.clientWidth : 0)
@@ -367,6 +371,7 @@ async function boardAndKeys() {
   const options = await page.locator('#notice [data-san]').evaluateAll(bs => bs.map(b => b.dataset.san).sort())
   assert.deepEqual(options, ['bxa8=B', 'bxa8=N', 'bxa8=Q', 'bxa8=R'])
   await shot(page, 'desktop-8-promotion')
+  await evenButtons(page, 'promotion')
   await page.click('#notice [data-san="bxa8=N"]')
   await waitMoves(page, [...line, 'bxa8=N'])
   assert.equal(await page.locator('#game [data-square=a8] [data-piece=wn]').count(), 1)
@@ -467,7 +472,7 @@ async function narrow([width, text]) {
   const page = await open({ width, height: 700 })
   const check = async what => {
     await page.evaluate(text => { document.documentElement.style.fontSize = text }, text)
-    await noOverflow(page, `${width} ${text} ${what}`)
+    await noOverflow(page, `${width} ${text} ${what}`, text === '100%')
     await page.evaluate(() => { document.documentElement.style.fontSize = '' })
   }
   await check('new')
@@ -952,6 +957,12 @@ async function cameraMoved() {
   await page.locator('#rotate-corners:enabled').waitFor()
   assert.equal(await page.locator('#fit-corners').count(), 0)
   assert.ok(off(await marks(page), CORNERS) < 3, 'Fit the grid snaps and turns the corners')
+  // The phone is moved in the middle of a game: Recalibrate finds the board where it is now
+  await page.click('#start')
+  await page.click('#pause')
+  await page.evaluate(() => { globalThis.moved = 40 })
+  await page.click('#recalibrate')
+  await areAt(page, wanted)
   await page.context().close()
 }
 

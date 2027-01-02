@@ -20,6 +20,7 @@ npx playwright install chromium
 | `npm run test:app [folder]` | Walks through the app in Chromium and saves screenshots |
 | `npm run test:live [folder]` | Films two boards in Chromium and follows them from other pages |
 | `node tools/measure/evaluate.js --help` | Measures the detector on the test videos |
+| `node tools/measure/find.js` | Measures how often the board is found by itself, on the labelled pictures of [src/model](src/model/README.md). `node src/model/training/stills.js start 400` makes some of them |
 | `node tools/measure/corners.js` | Measures how well the grid fits itself to the board |
 | `make help` | Lists the Docker and setup commands |
 

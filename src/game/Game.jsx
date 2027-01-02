@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import Board from './Board.jsx'
+import Board, { SHAPES } from './Board.jsx'
 import Details from './Details.jsx'
 import Taken from './Taken.jsx'
 import CopyButton from '../ui/CopyButton.jsx'
@@ -91,7 +91,7 @@ export default function Game({ game, sizes, turn, done, lost, view, lookingBack,
       </div>
       <div id="record">
         <div role="alert">
-          {promotion ? <Choice type="question" text="Promote to which piece?" options={promotion.map(m => m.san)} onPlay={play} cancel="Cancel" onCancel={() => setPromotion(null)} />
+          {promotion ? <Choice type="question" text="Promote to which piece?" options={promotion} onPlay={play} cancel="Cancel" onCancel={() => setPromotion(null)} />
             : adding ? <Choice type={adding.warning ? 'warning' : 'question'} cancel="Cancel" onCancel={cancel}
               text={adding.warning ?? (adding.change ? 'Make the move that was really played: drag the piece on the digital board.' : 'Drag a piece on the digital board, or press it and then its square.')} />
             : asked ? <Doubt san={moves[ply - 1].san} left={doubts.length} onTrust={trust} onChange={() => change(ply, true)} onStop={() => goTo(moves.length)} />
@@ -137,8 +137,12 @@ function Choice({ type, text, options = [], onPlay, cancel, onCancel }) {
     <div id="notice" data-type={type}>
       <p>{text}</p>
       <div className={options.length ? 'even' : 'row'}>
-        {options.map(san => <button key={san} data-san={san} onClick={() => onPlay(san)}>{san}</button>)}
-        <button className="quiet" onClick={onCancel}>{cancel}</button>
+        {options.map(({ san, color, promotion }) => (
+          <button key={san} data-san={san} aria-label={`${NAMES[promotion]}, ${san}`} title={san} onClick={() => onPlay(san)}>
+            <svg viewBox="4 4 37 37" aria-hidden="true"><g className={`piece ${color}`}>{SHAPES[promotion]}</g></svg>
+          </button>
+        ))}
+        <button className="quiet" aria-label={cancel} title={cancel} onClick={onCancel}>{options.length ? <Icon name="close" /> : cancel}</button>
       </div>
     </div>
   )

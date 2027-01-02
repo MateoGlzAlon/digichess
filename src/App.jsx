@@ -75,6 +75,8 @@ export default function App() {
   const example = useRef(false) // the open video is the example: its game is neither saved nor shown in the room
   const task = useRef(null) // AbortController of the opening or analysis in progress
   const fitting = useRef(null) // AbortController of the corner fit in progress
+  const grid = useRef(null) // the corners now, which can move while a question is open
+  grid.current = corners
   const wait = useRef({ paused: false, adding: false, speed: 1 }) // read by the loop without going through render
   const list = useRef(game.moves) // the same as game.moves, also between two renders
   list.current = game.moves
@@ -250,7 +252,7 @@ export default function App() {
       setSearching(false)
     }
     const position = chessAt(moves).board().flat().map(p => p?.color ?? '.').join('')
-    try { guess = await find(video.current, { signal, position, not, onFound, tries: asked ? 3 : undefined }) } catch (e) { if (!signal.aborted) console.error(e) }
+    try { guess = await find(video.current, { signal, position, not, onFound, most: asked ? 3000 : undefined }) } catch (e) { if (!signal.aborted) console.error(e) }
     if (signal.aborted) return
     flushSync(() => {
       setSearching(false)
@@ -293,7 +295,7 @@ export default function App() {
 
   // The detector believes the position it is given, so a board set up differently would mix two games.
   function askToStart() {
-    const go = () => start(source, corners, resume)
+    const go = () => start(source, grid.current, resume)
     if (resume !== 'saved' || !game.moves.length) return go()
     setQuestion({ title: 'Are the real pieces placed like this?', text: 'If not, set them up like this first.', moves: game.moves, action: 'Yes, continue', onYes: go })
   }
@@ -389,6 +391,7 @@ export default function App() {
     setView(null)
     setAt(null)
     setScreen('calibrate')
+    if (source === 'camera') findBoard() // it may have moved
   }
 
   function recalibrate() {
@@ -404,7 +407,6 @@ export default function App() {
     changeCorners([])
     if (screen === 'calibrate') return findBoard()
     calibrate()
-    findBoard()
     setError('The picture rotated. Check the corners again; your game is still saved.')
   }
   useEffect(() => { if (!opening && video.current) onVideoResize() }, [opening]) // it can have changed while it opened

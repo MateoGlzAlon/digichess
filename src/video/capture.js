@@ -143,9 +143,9 @@ export function refine(video, corners, signal) {
 
 // Looks for the board, and calls onFound(corners) when it sees it clearly. Resolves when it stops looking: to the best guess, or null.
 // In a video it also looks a little later, because hands can cover the board at the start. A camera can still move,
-// so it goes on until `signal`, and gives up after `tries` pictures in a row without the board.
+// so it goes on until `signal`, and gives up after `most` ms without seeing the board.
 // position: as in findCorners. not: corners that were already found and were not right.
-export async function find(video, { signal, position, not, tries = 30, onFound }) {
+export async function find(video, { signal, position, not, most = 30000, onFound }) {
   const { width, height, toVideo, grab, ready } = frameReader(video), { src } = video
   const worker = new Worker(new URL('../corners/refine-worker.js', import.meta.url), { type: 'module' })
   const stopped = new Promise((_, reject) => {
@@ -159,20 +159,23 @@ export async function find(video, { signal, position, not, tries = 30, onFound }
     return found && { ...found, corners: found.corners.map(toVideo) }
   }
   const near = (a, b) => !!b && a.every((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1]) < video.videoWidth * 0.01)
-  let best = null
+  let best = null, until = performance.now() + most
   const watchCamera = async () => {
-    for (let left = tries, last; left > 0; left--) {
+    for (let last; performance.now() < until;) {
+      let still = false
       const found = document.hidden ? null : await look()
       if (signal.aborted) return
       if (found?.sure && !near(found.corners, not)) {
-        left = tries
-        if (!near(found.corners, last)) onFound(last = found.corners)
+        until = performance.now() + 30000
+        still = near(found.corners, last)
+        if (!still) onFound(last = found.corners)
       } else if (found && !(best?.score >= found.score)) best = found
-      await sleep(last ? 1000 : 300)
+      await sleep(still ? 2500 : 500) // less work while nothing moves
     }
   }
   const searchFile = async () => {
     for (const t of [0, 1, 3].filter(t => !t || t < video.duration)) {
+      if (performance.now() > until) return
       if (Math.abs(video.currentTime - t) > 0.1) { await seek(video, t); await ready() }
       const found = await look()
       if (signal.aborted) return
